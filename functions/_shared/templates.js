@@ -24,7 +24,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=2" />
   ${extraHead}
 </head>
 <body>
