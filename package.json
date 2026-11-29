@@ -1,14 +1,13 @@
 {
-  "name": "gate-insta-storefront",
-  "version": "1.0.0",
-  "description": "Formal digital bookstore for GATE CSE 2027 study PDFs with Razorpay INR checkout and verified instant download.",
-  "main": "server.js",
+  "name": "gate-insta",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GATE INSTA — GATE CSE 2027 Digital PDF Store (Cloudflare Pages + Backblaze B2)",
   "scripts": {
-    "start": "node server.js",
-    "preview": "node -e \"process.env.ALLOW_DEMO_MODE='true';process.env.NODE_ENV='development';const {createAppServer}=require('./server');const {server,getConfig}=createAppServer({allowDemoMode:true});const cfg=getConfig();server.listen(cfg.port,()=>console.log('Preview running at http://localhost:'+cfg.port));\"",
-    "test": "node tests/verify.js"
+    "dev": "npx wrangler pages dev public --kv ORDERS_KV --compatibility-date 2024-01-01",
+    "deploy": "npx wrangler pages deploy public --project-name gateintsa"
   },
-  "engines": {
-    "node": ">=18.0.0"
-  }
+  "keywords": ["gate", "cse", "2027", "pdf", "razorpay"],
+  "author": "GATE INSTA Academic Press",
+  "license": "UNLICENSED"
 }

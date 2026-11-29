@@ -1,21 +1,26 @@
-# Environment variables & secrets (NEVER commit real Razorpay keys)
-.env
-.env.*
-!.env.example
+# Dependencies
+node_modules/
 
-# Runtime state, signing keys, and buyer order PII
+# Environment secrets
+.env
+.env.local
+.env.production
+
+# Old Node.js data directory
 data/
 
-# Paid digital PDFs and local videos (must not be exposed in a public repository)
+# Wrangler local state
+.wrangler/
+
+# PDF source files (never commit)
 GATE RESOURCE/*.pdf
 GATE VIDEO/
 
-# Dependencies, logs, OS & editor artifacts
-node_modules/
-*.log
-npm-debug.log*
-*.tmp
+# OS junk
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# IDE
 .vscode/
 .idea/

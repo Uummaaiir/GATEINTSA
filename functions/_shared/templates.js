@@ -1,10 +1,8 @@
-'use strict';
-
 /**
- * Escapes HTML special characters to prevent XSS in server-rendered views.
- * @param {unknown} value
- * @returns {string}
+ * HTML template rendering for Cloudflare Pages Functions.
+ * ES module port of src/templates.js — identical HTML output.
  */
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -14,20 +12,10 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Formats an integer INR amount cleanly.
- * @param {number} amountInr
- * @returns {string}
- */
 function formatInr(amountInr) {
   return `₹${Number(amountInr).toLocaleString('en-IN')}`;
 }
 
-/**
- * Renders the shared page shell (sticky dark header, main content, formal footer).
- * @param {{ title: string, description: string, site: object, bodyHtml: string, activeNav?: string, extraHead?: string }} opts
- * @returns {string}
- */
 function renderLayout({ title, description, site, bodyHtml, activeNav = '', extraHead = '' }) {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -90,20 +78,13 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
 </html>`;
 }
 
-/**
- * Renders the Storefront Home page listing all 4 PDFs and a specification comparison table.
- * @param {{ site: object, products: Array<object>, gatewayMode: 'razorpay'|'demo'|'unconfigured' }} data
- * @returns {string}
- */
-function renderHomePage({ site, products, gatewayMode }) {
+export function renderHomePage({ site, products, gatewayMode }) {
   const totalPages = products.reduce((sum, p) => sum + Number(p.pages || 0), 0);
-  const prices = products.map((p) => p.priceInr);
+  const prices = products.map(p => p.priceInr);
   const minPrice = Math.min(...prices);
   const maxPrice = Math.max(...prices);
 
-  const cardsHtml = products
-    .map(
-      (p) => `
+  const cardsHtml = products.map(p => `
     <article class="catalog-card">
       <a href="/p/${escapeHtml(p.slug)}" class="catalog-cover-link">
         <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="catalog-cover" loading="lazy" />
@@ -129,13 +110,9 @@ function renderHomePage({ site, products, gatewayMode }) {
           <a href="/p/${escapeHtml(p.slug)}" class="btn btn-dark btn-sm">View &amp; Buy</a>
         </div>
       </div>
-    </article>`
-    )
-    .join('');
+    </article>`).join('');
 
-  const tableRowsHtml = products
-    .map(
-      (p) => `
+  const tableRowsHtml = products.map(p => `
     <tr>
       <td><a href="/p/${escapeHtml(p.slug)}" class="table-title-link">${escapeHtml(p.shortTitle)}</a></td>
       <td>${escapeHtml(p.category)}</td>
@@ -145,9 +122,7 @@ function renderHomePage({ site, products, gatewayMode }) {
       <td>${escapeHtml(p.questionCount)}</td>
       <td class="num price-cell">${formatInr(p.priceInr)}</td>
       <td class="action-cell"><a href="/p/${escapeHtml(p.slug)}" class="text-link">Open →</a></td>
-    </tr>`
-    )
-    .join('');
+    </tr>`).join('');
 
   let modeBanner = '';
   if (gatewayMode === 'demo') {
@@ -171,22 +146,10 @@ function renderHomePage({ site, products, gatewayMode }) {
           <p class="store-lead">${escapeHtml(site.storeSubtitle)}. Organized by historical topic yield and modern CBT mark distribution so preparation tracks what is actually tested.</p>
         </div>
         <dl class="store-stats" aria-label="Catalog summary">
-          <div class="stat-box">
-            <dt>Catalog</dt>
-            <dd>${products.length} PDFs</dd>
-          </div>
-          <div class="stat-box">
-            <dt>Total Pages</dt>
-            <dd>${totalPages.toLocaleString('en-IN')}</dd>
-          </div>
-          <div class="stat-box">
-            <dt>Pricing (INR)</dt>
-            <dd>${formatInr(minPrice)} – ${formatInr(maxPrice)}</dd>
-          </div>
-          <div class="stat-box">
-            <dt>Checkout</dt>
-            <dd>Razorpay INR</dd>
-          </div>
+          <div class="stat-box"><dt>Catalog</dt><dd>${products.length} PDFs</dd></div>
+          <div class="stat-box"><dt>Total Pages</dt><dd>${totalPages.toLocaleString('en-IN')}</dd></div>
+          <div class="stat-box"><dt>Pricing (INR)</dt><dd>${formatInr(minPrice)} – ${formatInr(maxPrice)}</dd></div>
+          <div class="stat-box"><dt>Checkout</dt><dd>Razorpay INR</dd></div>
         </dl>
       </div>
     </div>
@@ -215,14 +178,7 @@ function renderHomePage({ site, products, gatewayMode }) {
           <table class="data-table">
             <thead>
               <tr>
-                <th>Resource</th>
-                <th>Section</th>
-                <th class="num">Years</th>
-                <th class="num">Pages</th>
-                <th class="num">Size</th>
-                <th>Questions / Scope</th>
-                <th class="num">Price</th>
-                <th></th>
+                <th>Resource</th><th>Section</th><th class="num">Years</th><th class="num">Pages</th><th class="num">Size</th><th>Questions / Scope</th><th class="num">Price</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -234,51 +190,23 @@ function renderHomePage({ site, products, gatewayMode }) {
     </div>
   </section>`;
 
-  return renderLayout({
-    title: site.storeTitle,
-    description: site.storeSubtitle,
-    site,
-    bodyHtml,
-    activeNav: 'catalog'
-  });
+  return renderLayout({ title: site.storeTitle, description: site.storeSubtitle, site, bodyHtml, activeNav: 'catalog' });
 }
 
-/**
- * Renders an individual product page modeled on the PDFCart layout.
- * @param {{ site: object, product: object, related: Array<object>, gatewayMode: 'razorpay'|'demo'|'unconfigured', razorpayKeyId: string }} data
- * @returns {string}
- */
-function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId }) {
-  const badgesHtml = (product.badges || [])
-    .map((b) => `<span class="meta-pill">${escapeHtml(b)}</span>`)
-    .join('');
+export function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId }) {
+  const badgesHtml = (product.badges || []).map(b => `<span class="meta-pill">${escapeHtml(b)}</span>`).join('');
+  const howBuiltHtml = (product.howBuilt || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
+  const whatsInsideHtml = (product.whatsInside || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
 
-  const howBuiltHtml = (product.howBuilt || [])
-    .map((line) => `<li>${escapeHtml(line)}</li>`)
-    .join('');
+  const tableHeadersHtml = (product.tableHeaders || []).map((h, i) =>
+    `<th class="${i > 0 && i < product.tableHeaders.length ? 'num' : ''}">${escapeHtml(h)}</th>`
+  ).join('');
 
-  const whatsInsideHtml = (product.whatsInside || [])
-    .map((line) => `<li>${escapeHtml(line)}</li>`)
-    .join('');
+  const tableRowsHtml = (product.tableRows || []).map(row => `
+      <tr>${row.map((cell, i) => `<td class="${i > 0 ? 'num' : ''}">${escapeHtml(cell)}</td>`).join('')}</tr>`
+  ).join('');
 
-  const tableHeadersHtml = (product.tableHeaders || [])
-    .map((h, i) => `<th class="${i > 0 && i < product.tableHeaders.length ? 'num' : ''}">${escapeHtml(h)}</th>`)
-    .join('');
-
-  const tableRowsHtml = (product.tableRows || [])
-    .map(
-      (row) => `
-      <tr>
-        ${row
-          .map((cell, i) => `<td class="${i > 0 ? 'num' : ''}">${escapeHtml(cell)}</td>`)
-          .join('')}
-      </tr>`
-    )
-    .join('');
-
-  const relatedHtml = related
-    .map(
-      (item) => `
+  const relatedHtml = related.map(item => `
     <a href="/p/${escapeHtml(item.slug)}" class="related-card">
       <div class="related-thumb-wrap">
         <img src="${escapeHtml(item.coverImage)}" alt="${escapeHtml(item.shortTitle)}" class="related-thumb" loading="lazy" />
@@ -288,14 +216,10 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
         <h3>${escapeHtml(item.title)}</h3>
         <span class="related-price">${formatInr(item.priceInr)}</span>
       </div>
-    </a>`
-    )
-    .join('');
+    </a>`).join('');
 
   const razorpayEnabled = gatewayMode === 'razorpay';
-  const razorpayScript = razorpayEnabled
-    ? '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>'
-    : '';
+  const razorpayScript = razorpayEnabled ? '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>' : '';
 
   let modeNoticeHtml = '';
   if (gatewayMode === 'demo') {
@@ -325,58 +249,33 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
         <div class="product-title-block">
           <span class="category-tag">${escapeHtml(product.category)}</span>
           <h1>${escapeHtml(product.title)}</h1>
-          <div class="pill-row">
-            ${badgesHtml}
-          </div>
+          <div class="pill-row">${badgesHtml}</div>
         </div>
 
         <section class="card content-card">
           <h2>About this PDF</h2>
           <p class="lead-copy">${escapeHtml(product.lead)}</p>
-
           <h3>How this resource is structured</h3>
-          <ul class="clean-list">
-            ${howBuiltHtml}
-          </ul>
-
+          <ul class="clean-list">${howBuiltHtml}</ul>
           <h3>What is included inside</h3>
-          <ul class="clean-list">
-            ${whatsInsideHtml}
-          </ul>
-
-          ${
-            product.tableRows && product.tableRows.length
-              ? `
+          <ul class="clean-list">${whatsInsideHtml}</ul>
+          ${product.tableRows && product.tableRows.length ? `
           <h3>${escapeHtml(product.tableHeading || 'Subject Breakdown')}</h3>
           <div class="table-wrap compact-table-wrap">
             <table class="data-table">
               <thead><tr>${tableHeadersHtml}</tr></thead>
               <tbody>${tableRowsHtml}</tbody>
             </table>
-          </div>`
-              : ''
-          }
+          </div>` : ''}
         </section>
 
         <section class="card content-card">
           <h2>What you get</h2>
           <ul class="feature-check-list">
-            <li>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Instant verified access immediately after payment confirmation</span>
-            </li>
-            <li>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Direct PDF file download to your computer, tablet, or mobile device</span>
-            </li>
-            <li>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Secure INR checkout via Razorpay (UPI, Debit/Credit Card, Netbanking, Wallets)</span>
-            </li>
-            <li>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Re-download anytime using your registered email and phone in My Purchases</span>
-            </li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Instant verified access immediately after payment confirmation</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Direct PDF file download to your computer, tablet, or mobile device</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Secure INR checkout via Razorpay (UPI, Debit/Credit Card, Netbanking, Wallets)</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Re-download anytime using your registered email and phone in My Purchases</span></li>
           </ul>
         </section>
 
@@ -431,7 +330,6 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
               <label for="buyer-email">Email <span class="label-hint">(where your receipt &amp; access link are linked)</span></label>
               <input id="buyer-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required />
             </div>
-
             <div class="field-group">
               <label for="buyer-phone">Phone number</label>
               <div class="phone-input-wrap">
@@ -439,12 +337,10 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
                 <input id="buyer-phone" name="phone" type="tel" autocomplete="tel" placeholder="98765 43210" maxlength="15" required />
               </div>
             </div>
-
             <div class="field-group">
               <label for="buyer-name">Name <span class="label-hint">(optional)</span></label>
               <input id="buyer-name" name="name" type="text" autocomplete="name" placeholder="Your full name" maxlength="80" />
             </div>
-
             <div class="coupon-section">
               <button type="button" id="toggle-coupon-btn" class="coupon-toggle">Have a coupon code?</button>
               <div id="coupon-box" class="coupon-box is-hidden">
@@ -455,9 +351,7 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
                 <p id="coupon-feedback" class="coupon-feedback" role="status"></p>
               </div>
             </div>
-
             <p id="checkout-error" class="form-error is-hidden" role="alert"></p>
-
             <button type="submit" id="buy-now-btn" class="btn btn-dark btn-full">
               Buy now · <span id="btn-price-text">${formatInr(product.priceInr)}</span>
             </button>
@@ -480,9 +374,7 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
         <h2>More from ${escapeHtml(site.brandName)}</h2>
         <a href="/" class="text-link">View all 4 resources →</a>
       </div>
-      <div class="related-grid">
-        ${relatedHtml}
-      </div>
+      <div class="related-grid">${relatedHtml}</div>
     </section>
   </div>
 
@@ -496,22 +388,10 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
         <button type="button" id="demo-modal-close" class="modal-close" aria-label="Close checkout dialog">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="modal-summary-row">
-          <span>Item</span>
-          <strong id="demo-item-name">${escapeHtml(product.shortTitle)}</strong>
-        </div>
-        <div class="modal-summary-row">
-          <span>Order Reference</span>
-          <code id="demo-order-id"></code>
-        </div>
-        <div class="modal-summary-row">
-          <span>Buyer</span>
-          <span id="demo-buyer-info"></span>
-        </div>
-        <div class="modal-summary-row modal-total-row">
-          <span>Payable Amount</span>
-          <strong id="demo-amount-display"></strong>
-        </div>
+        <div class="modal-summary-row"><span>Item</span><strong id="demo-item-name">${escapeHtml(product.shortTitle)}</strong></div>
+        <div class="modal-summary-row"><span>Order Reference</span><code id="demo-order-id"></code></div>
+        <div class="modal-summary-row"><span>Buyer</span><span id="demo-buyer-info"></span></div>
+        <div class="modal-summary-row modal-total-row"><span>Payable Amount</span><strong id="demo-amount-display"></strong></div>
         <div class="demo-methods">
           <span class="demo-methods-label">Select payment method (simulated for local preview):</span>
           <label class="method-option"><input type="radio" name="demoMethod" value="UPI" checked /> UPI (GPay / PhonePe / Paytm)</label>
@@ -530,19 +410,12 @@ function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId 
   return renderLayout({
     title: `${product.shortTitle} · ${site.brandName}`,
     description: product.summary,
-    site,
-    bodyHtml,
-    activeNav: 'catalog',
+    site, bodyHtml, activeNav: 'catalog',
     extraHead: razorpayScript
   });
 }
 
-/**
- * Renders the Order Receipt and Instant Download page after verified payment.
- * @param {{ site: object, order: object, product: object, downloadUrl: string }} data
- * @returns {string}
- */
-function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
+export function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
   const paidDate = order.paidAt
     ? new Date(order.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
     : 'Confirmed';
@@ -589,18 +462,11 @@ function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
   return renderLayout({
     title: `Order ${order.id} · ${site.brandName}`,
     description: 'Verified purchase receipt and instant PDF download.',
-    site,
-    bodyHtml,
-    activeNav: 'library'
+    site, bodyHtml, activeNav: 'library'
   });
 }
 
-/**
- * Renders the My Purchases lookup & download recovery page (/library).
- * @param {{ site: object }} data
- * @returns {string}
- */
-function renderLibraryPage({ site }) {
+export function renderLibraryPage({ site }) {
   const bodyHtml = `
   <div class="container narrow-wrap">
     <div class="card content-card">
@@ -639,22 +505,14 @@ function renderLibraryPage({ site }) {
   return renderLayout({
     title: `My Purchases · ${site.brandName}`,
     description: 'Access and download your purchased GATE CSE 2027 PDFs.',
-    site,
-    bodyHtml,
-    activeNav: 'library'
+    site, bodyHtml, activeNav: 'library'
   });
 }
 
-/**
- * Renders formal legal/support pages needed for Razorpay compliance.
- * @param {{ site: object, pageKey: 'terms'|'privacy'|'refund'|'contact' }} data
- * @returns {string}
- */
-function renderPolicyPage({ site, pageKey }) {
+export function renderPolicyPage({ site, pageKey }) {
   const pages = {
     terms: {
-      title: 'Terms of Use',
-      nav: '',
+      title: 'Terms of Use', nav: '',
       content: `
         <p>By purchasing and downloading digital PDFs from <strong>${escapeHtml(site.brandName)}</strong> (${escapeHtml(site.sellerName)}), you agree to the following terms:</p>
         <h3>1. Single-User Academic License</h3>
@@ -665,8 +523,7 @@ function renderPolicyPage({ site, pageKey }) {
         <p>All prices are listed in Indian Rupees (INR / ₹) and reflect the exact payable amount shown at checkout.</p>`
     },
     privacy: {
-      title: 'Privacy Policy',
-      nav: '',
+      title: 'Privacy Policy', nav: '',
       content: `
         <p><strong>${escapeHtml(site.brandName)}</strong> collects only the minimum buyer information required to verify orders and provide re-download access.</p>
         <h3>1. Information Collected</h3>
@@ -677,8 +534,7 @@ function renderPolicyPage({ site, pageKey }) {
         <p>For data removal or receipt assistance, write to <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a>.</p>`
     },
     refund: {
-      title: 'Cancellation & Refund Policy',
-      nav: '',
+      title: 'Cancellation & Refund Policy', nav: '',
       content: `
         <p>Because our products are instant-access downloadable digital PDFs, all completed sales are generally final once the download link is issued.</p>
         <h3>Eligible Refund Cases</h3>
@@ -689,8 +545,7 @@ function renderPolicyPage({ site, pageKey }) {
         </ul>`
     },
     contact: {
-      title: 'Support & Contact',
-      nav: 'contact',
+      title: 'Support & Contact', nav: 'contact',
       content: `
         <p>Need help locating an order, verifying a UPI payment, or opening a downloaded PDF?</p>
         <dl class="details-list">
@@ -708,27 +563,18 @@ function renderPolicyPage({ site, pageKey }) {
     <div class="card content-card">
       <span class="eyebrow">${escapeHtml(site.brandName)} · POLICIES &amp; SUPPORT</span>
       <h1>${escapeHtml(doc.title)}</h1>
-      <div class="policy-prose">
-        ${doc.content}
-      </div>
+      <div class="policy-prose">${doc.content}</div>
     </div>
   </div>`;
 
   return renderLayout({
     title: `${doc.title} · ${site.brandName}`,
     description: `${doc.title} for ${site.brandName}.`,
-    site,
-    bodyHtml,
-    activeNav: doc.nav
+    site, bodyHtml, activeNav: doc.nav
   });
 }
 
-/**
- * Renders a clean 404 Not Found page.
- * @param {{ site: object, message?: string }} data
- * @returns {string}
- */
-function renderNotFoundPage({ site, message = 'The requested page or resource could not be found.' }) {
+export function renderNotFoundPage({ site, message = 'The requested page or resource could not be found.' }) {
   const bodyHtml = `
   <div class="container narrow-wrap">
     <div class="card content-card">
@@ -742,17 +588,8 @@ function renderNotFoundPage({ site, message = 'The requested page or resource co
   return renderLayout({
     title: `Not Found · ${site.brandName}`,
     description: message,
-    site,
-    bodyHtml
+    site, bodyHtml
   });
 }
 
-module.exports = {
-  renderHomePage,
-  renderProductPage,
-  renderOrderReceiptPage,
-  renderLibraryPage,
-  renderPolicyPage,
-  renderNotFoundPage,
-  formatInr
-};
+export { formatInr };

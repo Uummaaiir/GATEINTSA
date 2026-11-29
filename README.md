@@ -1,66 +1,78 @@
-# GATE INSTA — GATE CSE 2027 Digital Resource Storefront
+# GATE INSTA — GATE CSE 2027 Digital Resource Store
 
-Formal digital storefront built for the 4 GATE CSE 2027 PDFs in `GATE RESOURCE/`, with Razorpay INR checkout (UPI, Cards, Netbanking), webhook verification, rate limiting, and expiring HMAC-signed PDF delivery.
+Professional PDF storefront deployed on **Cloudflare Pages** with **Backblaze B2** file storage and **Razorpay INR** payments.
 
-## 1. Quick Start
+## Architecture
 
-### Live / Production Mode (Fail-Closed)
-```powershell
-npm start
 ```
-In production (`npm start`), checkout stays safely disabled (`503`) unless `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are configured in `.env`.
-
-### Local Preview Mode (Without Razorpay Keys)
-```powershell
-npm run preview
-```
-Open `http://localhost:3000` in your browser to inspect all pages and test the checkout → receipt → PDF download flow locally.
-
-## 2. Adjusting Individual PDF Prices (Under ₹99)
-
-Edit `priceInr` for any of the 4 PDFs in [`config/products.json`](config/products.json):
-
-| PDF File | Default Price | Pages | Size |
-|---|---:|---:|---:|
-| `z-core-cs_final.pdf` | ₹89 | 793 | 74.3 MB |
-| `z-Maths_final.pdf` | ₹69 | 163 | 12.8 MB |
-| `z-General-Aptitude_final.pdf` | ₹59 | 174 | 16.3 MB |
-| `Priority Tables_final.pdf` | ₹29 | 8 | 287 KB |
-
-- All prices are in **Indian Rupees (INR)** and are capped by `MAX_PDF_PRICE_INR` (default `99`).
-- Changes saved in `config/products.json` take effect immediately on page reload and server-side order creation.
-
-## 3. Enabling Live Razorpay Payments
-
-1. Copy `.env.example` to `.env` (never commit `.env` — it is listed in `.gitignore`).
-2. Fill in your Razorpay credentials and secrets:
-
-```env
-PORT=3000
-NODE_ENV=production
-ALLOW_DEMO_MODE=false
-RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxxxxxx
-RAZORPAY_WEBHOOK_SECRET=your-webhook-secret
-DOWNLOAD_SIGNING_SECRET=your-long-random-secret-here
-ALLOWED_ORIGIN=https://your-domain.com
-TRUST_PROXY=true
-MAX_PDF_PRICE_INR=99
+public/              → Static assets (CSS, JS, SVG covers) served by Cloudflare CDN
+functions/
+  [[path]].js        → Catch-all Pages Function for all dynamic routes
+  _shared/           → Shared ES modules (not routed)
+    config.js        → Product catalog, site config, coupons
+    crypto-utils.js  → Web Crypto API HMAC-SHA256 utilities
+    security.js      → CSRF, security headers, JSON body parsing
+    razorpay.js      → Razorpay order creation & signature verification
+    kv-store.js      → Cloudflare KV order CRUD & download tokens
+    b2-presign.js    → Backblaze B2 S3 presigned URL generator
+    templates.js     → Server-rendered HTML pages
 ```
 
-3. Configure your Razorpay Webhook URL to `https://your-domain.com/api/webhooks/razorpay` for `payment.captured` and `order.paid` events.
-4. Place the 4 PDFs inside `GATE RESOURCE/` on your server (they are excluded from the public GitHub repository via `.gitignore` so buyers cannot bypass payment).
+## Setup
 
-## 4. API Security Controls
+### 1. Backblaze B2 (Free PDF Storage)
 
-- **Server-side INR pricing & coupon enforcement** (client prices are never trusted).
-- **Fail-closed gateway guard**: demo payments are blocked whenever `NODE_ENV=production` or `ALLOW_DEMO_MODE` is not explicitly enabled.
-- **HMAC-SHA256 verification** on `/api/verify`, `/api/webhooks/razorpay` (`X-Razorpay-Signature`), and expiring download links (`token` + `exp`).
-- **Dual-factor purchase recovery** on `/api/purchases/lookup` (requires registered email + phone or Order ID).
-- **Per-IP sliding-window rate limiting** across `/api/*`, plus CSRF Origin checks, strict `application/json` enforcement, CSP headers, and non-public PDF streaming.
+1. Sign up at [backblaze.com](https://www.backblaze.com/cloud-storage) (free, no card required)
+2. Create a **private** B2 bucket (e.g., `gateintsa-pdfs`)
+3. Upload all 4 PDF files:
+   - `z-core-cs_final.pdf`
+   - `z-Maths_final.pdf`
+   - `z-General-Aptitude_final.pdf`
+   - `Priority_Tables_final.pdf`
+4. Note your bucket's **Region** (e.g., `us-west-004`)
+5. Go to **App Keys** → Create a new application key (read-only, restricted to your bucket)
+6. Save the `keyID` and `applicationKey`
 
-## 5. Verification Tests
+### 2. Cloudflare Pages
 
-```powershell
-npm test
+1. Go to **Workers & Pages** → your `gateintsa` project
+2. **Create KV namespace:** Workers & Pages → KV → Create namespace (e.g., `gateintsa-orders`)
+3. **Bind KV:** Project Settings → Functions → KV namespace bindings → Variable: `ORDERS_KV` → Select your namespace
+4. **Add Environment Variables** (Settings → Environment Variables → Production):
+   - `RAZORPAY_KEY_ID` — from Razorpay Dashboard
+   - `RAZORPAY_KEY_SECRET` — from Razorpay Dashboard
+   - `RAZORPAY_WEBHOOK_SECRET` — from Razorpay Webhooks settings
+   - `SIGNING_SECRET` — any random 32+ character string
+   - `ALLOWED_ORIGIN` — `https://gateintsa.pages.dev`
+   - `ENVIRONMENT` — `production`
+   - `B2_KEY_ID` — from Backblaze App Keys
+   - `B2_APP_KEY` — from Backblaze App Keys
+   - `B2_BUCKET_NAME` — your bucket name
+   - `B2_REGION` — your bucket region (e.g., `us-west-004`)
+   - `B2_ENDPOINT` — `s3.{region}.backblazeb2.com`
+
+### 3. Deploy
+
+Push to GitHub — Cloudflare Pages auto-deploys:
+
+```bash
+git add .
+git commit -m "Deploy Cloudflare Pages + Backblaze B2"
+git push origin main
 ```
+
+### 4. Local Development
+
+```bash
+npx wrangler pages dev public --kv ORDERS_KV
+```
+
+## Security
+
+- HMAC-SHA256 Razorpay signature verification (Web Crypto API)
+- CSRF origin checking on all POST endpoints
+- Expiring signed download tokens (24h default)
+- Content Security Policy headers
+- IDOR protection: purchase lookup requires email + phone/orderId
+- Fail-closed: checkout disabled without valid Razorpay keys
+- Zero npm dependencies
