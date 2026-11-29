@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="GATE 2027 General Aptitude Master Question Bank Cover">
+  <defs>
+    <pattern id="grid-ga" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#e2e8f0" stroke-width="0.9"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="#f1f5f9"/>
+  <rect width="800" height="500" fill="url(#grid-ga)"/>
+  <rect x="28" y="28" width="744" height="444" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="28" y="28" width="744" height="8" rx="4" fill="#1e3a8a"/>
+
+  <text x="56" y="76" fill="#475569" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="700" letter-spacing="2">GATE 2027 · 15-MARK COMPULSORY SECTION</text>
+  <rect x="598" y="52" width="146" height="32" rx="4" fill="#1e3a8a"/>
+  <text x="671" y="73" text-anchor="middle" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13" font-weight="700" letter-spacing="1">GA · 2010–26</text>
+
+  <text x="56" y="144" fill="#0f172a" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="36" font-weight="800">GENERAL APTITUDE</text>
+  <text x="56" y="182" fill="#334155" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="21" font-weight="600">Master Question Bank in Topic Priority Order</text>
+  <line x1="56" y1="208" x2="744" y2="208" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13.5" font-weight="600" fill="#0f172a">
+    <rect x="56" y="232" width="336" height="46" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="74" y="260">Quantitative Aptitude · 44.9% Share (232 Qs)</text>
+    <rect x="408" y="232" width="336" height="46" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="426" y="260">Verbal Aptitude · 25.0% Share (154 Qs)</text>
+
+    <rect x="56" y="290" width="336" height="46" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="74" y="318">Analytical Aptitude · 20.7% Share (104 Qs)</text>
+    <rect x="408" y="290" width="336" height="46" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="426" y="318">Spatial Aptitude · 9.4% Share (46 Qs)</text>
+  </g>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+    <rect x="56" y="364" width="218" height="80" rx="6" fill="#1e293b"/>
+    <text x="74" y="396" fill="#ffffff" font-size="24" font-weight="800">536 Qs</text>
+    <text x="74" y="423" fill="#cbd5e1" font-size="13">496 Modern (615 Marks)</text>
+
+    <rect x="291" y="364" width="218" height="80" rx="6" fill="#1e293b"/>
+    <text x="309" y="396" fill="#ffffff" font-size="24" font-weight="800">174 Pages</text>
+    <text x="309" y="423" fill="#cbd5e1" font-size="13">Shortcuts + Official Keys</text>
+
+    <rect x="526" y="364" width="218" height="80" rx="6" fill="#1e293b"/>
+    <text x="544" y="396" fill="#ffffff" font-size="24" font-weight="800">2010–2026</text>
+    <text x="544" y="423" fill="#cbd5e1" font-size="13">IIT Madras Syllabus Aligned</text>
+  </g>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="GATE CSE 2027 Master Blueprint and Topic Priority Matrix Cover">
+  <defs>
+    <pattern id="grid-pt" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#dbeafe" stroke-width="0.9"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="#eff6ff"/>
+  <rect width="800" height="500" fill="url(#grid-pt)"/>
+  <rect x="28" y="28" width="744" height="444" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+
+  <text x="56" y="72" fill="#1e3a8a" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="700" letter-spacing="2">OFFICIAL IIT MADRAS SYLLABUS + WEIGHTAGE MATRIX</text>
+  <rect x="614" y="48" width="130" height="32" rx="4" fill="#0f172a"/>
+  <text x="679" y="69" text-anchor="middle" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13" font-weight="700" letter-spacing="1">8-PAGE GUIDE</text>
+
+  <text x="56" y="138" fill="#0f172a" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="34" font-weight="800">GATE CSE 2027 MASTER BLUEPRINT</text>
+  <text x="56" y="176" fill="#334155" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="20" font-weight="600">Subject Weightage, Mark Share &amp; Topic Priority Matrix</text>
+  <line x1="56" y1="202" x2="744" y2="202" stroke="#dbeafe" stroke-width="1.5"/>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+    <rect x="56" y="224" width="688" height="38" rx="5" fill="#0f172a"/>
+    <text x="74" y="248" fill="#ffffff" font-size="13" font-weight="700">INCLUDED SECTIONS</text>
+    <text x="480" y="248" fill="#94a3b8" font-size="13" font-weight="700">QUESTIONS ANALYZED</text>
+    <text x="665" y="248" fill="#94a3b8" font-size="13" font-weight="700">PAGES</text>
+
+    <rect x="56" y="268" width="688" height="38" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="74" y="292" fill="#0f172a" font-size="13.5" font-weight="600">Official GATE 2027 CS &amp; GA Syllabus (IIT Madras)</text>
+    <text x="480" y="292" fill="#334155" font-size="13.5">Sections 1–10 + GA</text>
+    <text x="665" y="292" fill="#334155" font-size="13.5">pp. 1–3</text>
+
+    <rect x="56" y="308" width="688" height="38" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="74" y="332" fill="#0f172a" font-size="13.5" font-weight="600">Part 1 &amp; 2: General Aptitude + Engineering Maths Matrix</text>
+    <text x="480" y="332" fill="#334155" font-size="13.5">536 + 595 Questions</text>
+    <text x="665" y="332" fill="#334155" font-size="13.5">pp. 4–5</text>
+
+    <rect x="56" y="348" width="688" height="38" fill="#f8fafc" stroke="#e2e8f0"/>
+    <text x="74" y="372" fill="#0f172a" font-size="13.5" font-weight="600">Part 3: Core Computer Science Matrix (All 9 Subjects)</text>
+    <text x="480" y="372" fill="#334155" font-size="13.5">2,377 Questions</text>
+    <text x="665" y="372" fill="#334155" font-size="13.5">pp. 6–8</text>
+  </g>
+
+  <text x="56" y="432" fill="#1e3a8a" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="700">1987–2026 Historical Data · 5-Year Trends (2021–26) · Priority Tiers</text>
+</svg>

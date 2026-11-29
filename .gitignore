@@ -1,0 +1,21 @@
+# Environment variables & secrets (NEVER commit real Razorpay keys)
+.env
+.env.*
+!.env.example
+
+# Runtime state, signing keys, and buyer order PII
+data/
+
+# Paid digital PDFs and local videos (must not be exposed in a public repository)
+GATE RESOURCE/*.pdf
+GATE VIDEO/
+
+# Dependencies, logs, OS & editor artifacts
+node_modules/
+*.log
+npm-debug.log*
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

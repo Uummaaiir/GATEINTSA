@@ -1,0 +1,2 @@
+# Place the 4 paid PDFs in this directory on the deployment host.
+# PDFs are excluded from version control via .gitignore so they cannot be downloaded publicly from GitHub.

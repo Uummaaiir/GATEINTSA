@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="GATE CSE 2027 Core Computer Science Master Question Bank Cover">
+  <defs>
+    <pattern id="grid-cs" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="0.8" opacity="0.55"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="#0f172a"/>
+  <rect width="800" height="500" fill="url(#grid-cs)"/>
+  <rect x="28" y="28" width="744" height="444" rx="10" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <text x="56" y="72" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="700" letter-spacing="2">GATE 2027 · IIT MADRAS SYLLABUS</text>
+  <rect x="598" y="48" width="146" height="32" rx="4" fill="#1e3a8a"/>
+  <text x="671" y="69" text-anchor="middle" fill="#eff6ff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13" font-weight="700" letter-spacing="1">CSE · SEC 2–10</text>
+
+  <text x="56" y="142" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="36" font-weight="800">CORE COMPUTER SCIENCE</text>
+  <text x="56" y="182" fill="#cbd5e1" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="22" font-weight="600">Master Question Bank &amp; Weightage Blueprint</text>
+  <line x1="56" y1="208" x2="744" y2="208" stroke="#334155" stroke-width="1.2"/>
+
+  <text x="56" y="242" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="14" font-weight="600">ALL 9 TECHNICAL SUBJECTS · STRICT TOPIC PRIORITY ORDER</text>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">
+    <rect x="56" y="262" width="174" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="143" y="282" text-anchor="middle">PDS &amp; C (334 Qs)</text>
+    <rect x="242" y="262" width="166" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="325" y="282" text-anchor="middle">Algorithms (313 Qs)</text>
+    <rect x="420" y="262" width="154" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="497" y="282" text-anchor="middle">OS (305 Qs)</text>
+    <rect x="586" y="262" width="158" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="665" y="282" text-anchor="middle">TOC (256 Qs)</text>
+
+    <rect x="56" y="302" width="144" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="128" y="322" text-anchor="middle">DBMS (249 Qs)</text>
+    <rect x="212" y="302" width="172" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="298" y="322" text-anchor="middle">Networks (172 Qs)</text>
+    <rect x="396" y="302" width="166" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="479" y="322" text-anchor="middle">COA &amp; Digital Logic</text>
+    <rect x="574" y="302" width="170" height="30" rx="4" fill="#1e293b" stroke="#334155"/>
+    <text x="659" y="322" text-anchor="middle">Compiler Design</text>
+  </g>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+    <rect x="56" y="362" width="218" height="82" rx="6" fill="#1e293b" stroke="#334155"/>
+    <text x="74" y="395" fill="#ffffff" font-size="24" font-weight="800">2,362 Qs</text>
+    <text x="74" y="422" fill="#94a3b8" font-size="13" font-weight="500">1,009 Modern (2014–26)</text>
+
+    <rect x="291" y="362" width="218" height="82" rx="6" fill="#1e293b" stroke="#334155"/>
+    <text x="309" y="395" fill="#ffffff" font-size="24" font-weight="800">793 Pages</text>
+    <text x="309" y="422" fill="#94a3b8" font-size="13" font-weight="500">Visual Cards + Official Keys</text>
+
+    <rect x="526" y="362" width="218" height="82" rx="6" fill="#1e293b" stroke="#334155"/>
+    <text x="544" y="395" fill="#ffffff" font-size="24" font-weight="800">1987–2026</text>
+    <text x="544" y="422" fill="#94a3b8" font-size="13" font-weight="500">Pure CSE &amp; IT Papers Only</text>
+  </g>
+</svg>

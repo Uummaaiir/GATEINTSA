@@ -1,0 +1,14 @@
+{
+  "name": "gate-insta-storefront",
+  "version": "1.0.0",
+  "description": "Formal digital bookstore for GATE CSE 2027 study PDFs with Razorpay INR checkout and verified instant download.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "preview": "node -e \"process.env.ALLOW_DEMO_MODE='true';process.env.NODE_ENV='development';const {createAppServer}=require('./server');const {server,getConfig}=createAppServer({allowDemoMode:true});const cfg=getConfig();server.listen(cfg.port,()=>console.log('Preview running at http://localhost:'+cfg.port));\"",
+    "test": "node tests/verify.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "coupons": [
+    {
+      "code": "GATE2027",
+      "discountPercent": 10,
+      "active": true,
+      "description": "10% promotional discount (keeps minimum payable >= ₹1)"
+    }
+  ]
+}
