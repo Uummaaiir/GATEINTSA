@@ -153,6 +153,7 @@ export const products = [
     slug: 'gate-cse-2027-priority-tables-master-blueprint',
     fileName: 'Priority Tables_final.pdf',
     b2ObjectKey: 'Priority_Tables_final.pdf',
+    altB2ObjectKey: 'Priority Tables_final.pdf',
     title: 'GATE CSE 2027 \u2013 Master Blueprint & Topic Priority Matrix (1987\u20132026)',
     shortTitle: 'Master Blueprint & Topic Priority Matrix',
     category: 'Syllabus & Priority Reference',
@@ -206,8 +207,12 @@ export const coupons = [
  * @returns {'razorpay'|'demo'|'unconfigured'}
  */
 export function resolveGatewayMode(env) {
-  if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) return 'razorpay';
-  if (env.ALLOW_DEMO_MODE === 'true' && env.ENVIRONMENT !== 'production') return 'demo';
+  const keyId = String(env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  if (keyId && keySecret) return 'razorpay';
+  if (String(env.ALLOW_DEMO_MODE || '').trim() === 'true' && String(env.ENVIRONMENT || '').trim() !== 'production') {
+    return 'demo';
+  }
   return 'unconfigured';
 }
 

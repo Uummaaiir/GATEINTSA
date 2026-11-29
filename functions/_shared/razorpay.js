@@ -12,7 +12,9 @@ import { hmacSha256Hex, timingSafeEqual } from './crypto-utils.js';
  * @returns {Promise<object>}
  */
 export async function createRazorpayOrder(env, payload) {
-  const auth = btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`);
+  const keyId = String(env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  const auth = btoa(`${keyId}:${keySecret}`);
   const body = JSON.stringify({
     amount: payload.amountPaise,
     currency: payload.currency || 'INR',

@@ -6,7 +6,17 @@
 import { sha256Hex, generateSigningKey, bufToHex, hmacSha256 } from './crypto-utils.js';
 
 /**
- * Generates a presigned GET URL for a Backblaze B2 object.
+ * RFC 3986 percent-encoding required by AWS Signature V4.
+ * Encodes ! ' ( ) * in addition to encodeURIComponent.
+ * @param {string} str
+ * @returns {string}
+ */
+function rfc3986Encode(str) {
+  return encodeURIComponent(str).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/**
+ * Generates a presigned GET or HEAD URL for a Backblaze B2 object.
  * @param {object} b2Config
  * @param {string} b2Config.keyId       - B2 Application Key ID (access key)
  * @param {string} b2Config.appKey      - B2 Application Key (secret key)
@@ -15,14 +25,22 @@ import { sha256Hex, generateSigningKey, bufToHex, hmacSha256 } from './crypto-ut
  * @param {string} b2Config.endpoint    - B2 S3 endpoint (e.g., 's3.us-west-004.backblazeb2.com')
  * @param {string} objectKey            - Object key (filename) in the bucket
  * @param {number} [expiresInSeconds=3600] - URL validity in seconds (max 604800 = 7 days)
+ * @param {string} [method='GET']       - HTTP method ('GET' or 'HEAD')
+ * @param {string} [downloadFileName]   - Optional filename for response-content-disposition
  * @returns {Promise<string>} - Presigned URL
  */
-export async function createPresignedDownloadUrl(b2Config, objectKey, expiresInSeconds = 3600) {
+export async function createPresignedDownloadUrl(
+  b2Config,
+  objectKey,
+  expiresInSeconds = 3600,
+  method = 'GET',
+  downloadFileName = ''
+) {
   const { keyId, appKey, bucketName, region, endpoint } = b2Config;
   const service = 's3';
-  const method = 'GET';
+  const httpMethod = method.toUpperCase();
   const host = `${bucketName}.${endpoint}`;
-  const encodedKey = objectKey.split('/').map(encodeURIComponent).join('/');
+  const encodedKey = objectKey.split('/').map(rfc3986Encode).join('/');
   const canonicalUri = `/${encodedKey}`;
 
   const now = new Date();
@@ -31,30 +49,32 @@ export async function createPresignedDownloadUrl(b2Config, objectKey, expiresInS
   const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
   const credential = `${keyId}/${credentialScope}`;
 
-  // Canonical query string (alphabetically sorted)
-  const queryParams = new URLSearchParams();
-  queryParams.set('X-Amz-Algorithm', 'AWS4-HMAC-SHA256');
-  queryParams.set('X-Amz-Credential', credential);
-  queryParams.set('X-Amz-Date', amzDate);
-  queryParams.set('X-Amz-Expires', String(expiresInSeconds));
-  queryParams.set('X-Amz-SignedHeaders', 'host');
+  const paramEntries = [
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+    ['X-Amz-Credential', credential],
+    ['X-Amz-Date', amzDate],
+    ['X-Amz-Expires', String(expiresInSeconds)],
+    ['X-Amz-SignedHeaders', 'host']
+  ];
 
-  // Sort query params alphabetically for canonical query string
-  const sortedParams = [...queryParams.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  const canonicalQueryString = sortedParams
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+  if (httpMethod === 'GET' && downloadFileName) {
+    const cleanName = downloadFileName.replace(/["\r\n]/g, '');
+    paramEntries.push(['response-content-disposition', `attachment; filename="${cleanName}"`]);
+  }
+
+  // AWS SigV4 requires sorting strictly by UTF-8 byte order (code point order), NOT localeCompare
+  paramEntries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+  const canonicalQueryString = paramEntries
+    .map(([k, v]) => `${rfc3986Encode(k)}=${rfc3986Encode(v)}`)
     .join('&');
 
-  // Canonical headers
   const canonicalHeaders = `host:${host}\n`;
   const signedHeaders = 'host';
-
-  // For presigned URLs, payload hash is UNSIGNED-PAYLOAD
   const payloadHash = 'UNSIGNED-PAYLOAD';
 
-  // Canonical request
   const canonicalRequest = [
-    method,
+    httpMethod,
     canonicalUri,
     canonicalQueryString,
     canonicalHeaders,
@@ -62,7 +82,6 @@ export async function createPresignedDownloadUrl(b2Config, objectKey, expiresInS
     payloadHash
   ].join('\n');
 
-  // String to sign
   const canonicalRequestHash = await sha256Hex(canonicalRequest);
   const stringToSign = [
     'AWS4-HMAC-SHA256',
@@ -71,29 +90,43 @@ export async function createPresignedDownloadUrl(b2Config, objectKey, expiresInS
     canonicalRequestHash
   ].join('\n');
 
-  // Signing key
   const signingKey = await generateSigningKey(appKey, dateStamp, region, service);
-
-  // Signature
   const signatureBuffer = await hmacSha256(signingKey, stringToSign);
   const signature = bufToHex(signatureBuffer);
 
-  // Construct final URL
   return `https://${host}${canonicalUri}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
 }
 
 /**
- * Builds B2 config from Cloudflare env variables.
+ * Builds normalized B2 config from Cloudflare env variables.
+ * Tolerates accidental https:// prefix, trailing slashes, or whitespace.
  * @param {object} env
  * @returns {object|null} - Returns null if B2 is not configured
  */
 export function getB2Config(env) {
-  if (!env.B2_KEY_ID || !env.B2_APP_KEY || !env.B2_BUCKET_NAME) return null;
-  return {
-    keyId: env.B2_KEY_ID,
-    appKey: env.B2_APP_KEY,
-    bucketName: env.B2_BUCKET_NAME,
-    region: env.B2_REGION || 'us-west-004',
-    endpoint: env.B2_ENDPOINT || `s3.${env.B2_REGION || 'us-west-004'}.backblazeb2.com`
-  };
+  const keyId = String(env.B2_KEY_ID || '').trim();
+  const appKey = String(env.B2_APP_KEY || '').trim();
+  const bucketName = String(env.B2_BUCKET_NAME || '').trim();
+  if (!keyId || !appKey || !bucketName) return null;
+
+  let endpoint = String(env.B2_ENDPOINT || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+
+  // If user accidentally included bucket prefix (e.g. mybucket.s3.us-east-005.backblazeb2.com), strip it
+  const bucketPrefix = `${bucketName}.`;
+  if (endpoint.toLowerCase().startsWith(bucketPrefix.toLowerCase())) {
+    endpoint = endpoint.slice(bucketPrefix.length);
+  }
+
+  let region = String(env.B2_REGION || '').trim();
+  if (!region && endpoint) {
+    const match = endpoint.match(/^s3\.([a-z0-9-]+)\.backblazeb2\.com$/i);
+    if (match) region = match[1];
+  }
+  if (!region) region = 'us-west-004';
+  if (!endpoint) endpoint = `s3.${region}.backblazeb2.com`;
+
+  return { keyId, appKey, bucketName, region, endpoint };
 }

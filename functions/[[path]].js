@@ -1,30 +1,40 @@
 /**
  * Cloudflare Pages catch-all function for GATE INSTA.
- * Handles all dynamic routes — static files in public/ are served automatically by Pages CDN.
+ * Handles dynamic routes and falls back cleanly for static assets in public/
+ * even if Cloudflare Pages Build Output Directory is set to repo root instead of `public`.
  *
  * Environment bindings required:
- *   ORDERS_KV              - KV namespace for order storage
- *   RAZORPAY_KEY_ID        - Razorpay Key ID (optional for demo mode)
- *   RAZORPAY_KEY_SECRET    - Razorpay Key Secret (optional for demo mode)
+ *   ORDERS_KV               - KV namespace for order storage
+ *   RAZORPAY_KEY_ID         - Razorpay Key ID (optional for demo mode)
+ *   RAZORPAY_KEY_SECRET     - Razorpay Key Secret (optional for demo mode)
  *   RAZORPAY_WEBHOOK_SECRET - Razorpay webhook secret
- *   SIGNING_SECRET         - HMAC signing secret for download tokens
- *   ALLOWED_ORIGIN         - Allowed origin for CSRF (e.g. https://gateintsa.pages.dev)
- *   ALLOW_DEMO_MODE        - Set to 'true' for local testing
- *   ENVIRONMENT            - Set to 'production' in prod
- *   B2_KEY_ID              - Backblaze B2 key ID
- *   B2_APP_KEY             - Backblaze B2 application key
- *   B2_BUCKET_NAME         - Backblaze B2 bucket name
- *   B2_REGION              - Backblaze B2 region (e.g. us-west-004)
- *   B2_ENDPOINT            - Backblaze B2 S3 endpoint
+ *   SIGNING_SECRET          - HMAC signing secret for download tokens
+ *   ALLOWED_ORIGIN          - Allowed origin for CSRF (e.g. https://gateintsa.pages.dev)
+ *   ALLOW_DEMO_MODE         - Set to 'true' for local testing
+ *   ENVIRONMENT             - Set to 'production' in prod
+ *   B2_KEY_ID               - Backblaze B2 key ID
+ *   B2_APP_KEY              - Backblaze B2 application key
+ *   B2_BUCKET_NAME          - Backblaze B2 bucket name
+ *   B2_REGION               - Backblaze B2 region (e.g. us-west-004)
+ *   B2_ENDPOINT             - Backblaze B2 S3 endpoint
  */
 
 import { site, products, coupons, resolveGatewayMode, findProductBySlug, findProductById } from './_shared/config.js';
-import { htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
-import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage, formatInr } from './_shared/templates.js';
+import { getSecurityHeaders, htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
+import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage } from './_shared/templates.js';
 import { createRazorpayOrder, verifyRazorpaySignature, verifyRazorpayWebhookSignature } from './_shared/razorpay.js';
 import { createOrder, findById, markPaid, findPaidPurchases, createSignedDownloadParams, verifyDownloadToken, normalizePhone } from './_shared/kv-store.js';
 import { randomHex } from './_shared/crypto-utils.js';
 import { createPresignedDownloadUrl, getB2Config } from './_shared/b2-presign.js';
+
+const STATIC_MIME_MAP = new Map([
+  ['/styles.css', 'text/css; charset=utf-8'],
+  ['/app.js', 'application/javascript; charset=utf-8'],
+  ['/covers/core-cs.svg', 'image/svg+xml'],
+  ['/covers/engineering-maths.svg', 'image/svg+xml'],
+  ['/covers/general-aptitude.svg', 'image/svg+xml'],
+  ['/covers/priority-tables.svg', 'image/svg+xml']
+]);
 
 function isValidEmail(email) {
   return email.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
@@ -43,6 +53,13 @@ function applyCouponPricing(product, rawCouponCode) {
   return { finalInr, discountInr: product.priceInr - finalInr, couponApplied: code, couponError: null };
 }
 
+function resolveSigningSecret(env) {
+  const secret = String(env.SIGNING_SECRET || '').trim();
+  if (secret) return secret;
+  if (String(env.ENVIRONMENT || '').trim() === 'production') return '';
+  return 'dev-signing-secret-local-only';
+}
+
 async function buildSignedUrls(signingSecret, orderId, productSlug) {
   const { token, exp } = await createSignedDownloadParams(signingSecret, orderId, productSlug);
   const qs = `token=${encodeURIComponent(token)}&exp=${encodeURIComponent(exp)}`;
@@ -52,28 +69,84 @@ async function buildSignedUrls(signingSecret, orderId, productSlug) {
   };
 }
 
+/**
+ * Serves allowlisted static assets from Cloudflare Pages ASSETS binding, checking both
+ * root paths (when Build Output Directory = `public`) and `/public/...` paths
+ * (when Build Output Directory = repo root).
+ */
+async function tryServeStaticAsset(request, env, pathname, method) {
+  if (!env.ASSETS || !STATIC_MIME_MAP.has(pathname)) return null;
+
+  const candidates = [pathname, `/public${pathname}`];
+  for (const candidatePath of candidates) {
+    const targetUrl = new URL(candidatePath, request.url);
+    const assetRes = await env.ASSETS.fetch(new Request(targetUrl.toString(), { method }));
+    const rawCt = (assetRes?.headers?.get('Content-Type') || '').toLowerCase();
+    if (assetRes && assetRes.status >= 200 && assetRes.status < 300 && !rawCt.includes('text/html')) {
+      const headers = new Headers(assetRes.headers);
+      const secHeaders = getSecurityHeaders();
+      for (const [k, v] of Object.entries(secHeaders)) {
+        headers.set(k, v);
+      }
+      if (!headers.get('Content-Type')) {
+        headers.set('Content-Type', STATIC_MIME_MAP.get(pathname));
+      }
+      headers.set('Cache-Control', 'public, max-age=3600');
+      return new Response(assetRes.body, { status: assetRes.status, headers });
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves the active Backblaze B2 object key for a product, handling alternate filename
+ * (e.g. space vs underscore) cleanly if an alternate exists.
+ */
+async function resolveB2ObjectKey(b2Config, product) {
+  if (!product.altB2ObjectKey) return product.b2ObjectKey;
+  try {
+    const headUrl = await createPresignedDownloadUrl(b2Config, product.b2ObjectKey, 120, 'HEAD');
+    const headRes = await fetch(headUrl, { method: 'HEAD' });
+    if (headRes.ok) return product.b2ObjectKey;
+    if (headRes.status === 404) {
+      const altHeadUrl = await createPresignedDownloadUrl(b2Config, product.altB2ObjectKey, 120, 'HEAD');
+      const altHeadRes = await fetch(altHeadUrl, { method: 'HEAD' });
+      if (altHeadRes.ok) return product.altB2ObjectKey;
+    }
+  } catch {
+    // Fall back to primary key if HEAD probe fails unexpectedly
+  }
+  return product.b2ObjectKey;
+}
+
 export async function onRequest(context) {
-  const { request, env, params } = context;
+  const { request, env } = context;
   const url = new URL(request.url);
   const pathname = decodeURIComponent(url.pathname);
   const method = request.method.toUpperCase();
 
-  // Reject oversized URLs
   if (request.url.length > 2048) {
     return jsonResponse({ error: 'Request URI too long.' }, 414);
   }
 
-  // Only allow GET, POST, HEAD
   if (method !== 'GET' && method !== 'POST' && method !== 'HEAD') {
     return jsonResponse({ error: 'Method not allowed.' }, 405);
   }
 
+  // Serve static CSS/JS/SVG assets cleanly even if Pages Build Output Directory is `/`
+  if (method === 'GET' || method === 'HEAD') {
+    const staticRes = await tryServeStaticAsset(request, env, pathname, method);
+    if (staticRes) return staticRes;
+  }
+
   const gatewayMode = resolveGatewayMode(env);
-  const signingSecret = env.SIGNING_SECRET || 'dev-signing-secret-change-me';
+  const signingSecret = resolveSigningSecret(env);
+  const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
+  const razorpayKeySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  const razorpayWebhookSecret = String(env.RAZORPAY_WEBHOOK_SECRET || '').trim();
   const kv = env.ORDERS_KV;
 
   try {
-    // CSRF protection for POST endpoints (except webhooks)
     if (method === 'POST' && pathname.startsWith('/api/') && pathname !== '/api/webhooks/razorpay') {
       if (!isAllowedRequestOrigin(request, env.ALLOWED_ORIGIN)) {
         return jsonResponse({ error: 'Cross-origin request rejected.' }, 403);
@@ -93,8 +166,7 @@ export async function onRequest(context) {
       }
       const related = products.filter(p => p.slug !== slug);
       return htmlResponse(renderProductPage({
-        site, product, related, gatewayMode,
-        razorpayKeyId: env.RAZORPAY_KEY_ID || ''
+        site, product, related, gatewayMode, razorpayKeyId
       }));
     }
 
@@ -103,6 +175,11 @@ export async function onRequest(context) {
     }
 
     if (method === 'GET' && pathname.startsWith('/order/')) {
+      if (!kv || !signingSecret) {
+        return htmlResponse(renderNotFoundPage({
+          site, message: 'Order lookup is temporarily unavailable while server bindings are being configured.'
+        }), 503);
+      }
       const orderId = pathname.slice('/order/'.length).replace(/\/+$/, '');
       const token = url.searchParams.get('token') || '';
       const exp = url.searchParams.get('exp') || '';
@@ -127,7 +204,22 @@ export async function onRequest(context) {
 
     // ─── API Routes ───
     if (method === 'GET' && pathname === '/api/health') {
-      return jsonResponse({ ok: true, mode: gatewayMode, productsCount: products.length, maxPriceInr: site.maxPriceInr });
+      const b2Configured = Boolean(getB2Config(env));
+      const kvBound = Boolean(kv);
+      const signingConfigured = Boolean(signingSecret);
+      return jsonResponse({
+        ok: true,
+        mode: gatewayMode,
+        ready: gatewayMode === 'razorpay' && kvBound && b2Configured && signingConfigured,
+        checks: {
+          razorpayConfigured: gatewayMode === 'razorpay',
+          kvBound,
+          b2Configured,
+          signingSecretConfigured: Boolean(String(env.SIGNING_SECRET || '').trim())
+        },
+        productsCount: products.length,
+        maxPriceInr: site.maxPriceInr
+      });
     }
 
     if (method === 'GET' && pathname === '/api/products') {
@@ -157,15 +249,20 @@ export async function onRequest(context) {
       if (gatewayMode === 'unconfigured') {
         return jsonResponse({ error: 'Payment gateway is not configured on this server yet.' }, 503);
       }
+      if (!kv) {
+        return jsonResponse({ error: 'Order storage (ORDERS_KV) is not bound in Cloudflare Pages settings.' }, 503);
+      }
+      if (!signingSecret) {
+        return jsonResponse({ error: 'SIGNING_SECRET is not configured in Cloudflare Pages Environment Variables.' }, 503);
+      }
 
       const body = await readJsonBody(request);
       const product = findProductBySlug(body.productSlug);
       if (!product) return jsonResponse({ error: 'Selected PDF product does not exist.' }, 404);
 
-      // Check B2 is configured (replaces fileExists check)
       const b2Config = getB2Config(env);
       if (!b2Config && gatewayMode === 'razorpay') {
-        return jsonResponse({ error: 'File storage is not configured on this server.' }, 503);
+        return jsonResponse({ error: 'File storage (Backblaze B2) is not configured on this server.' }, 503);
       }
 
       const buyerEmail = String(body.email || '').trim().toLowerCase();
@@ -197,7 +294,7 @@ export async function onRequest(context) {
         });
 
         return jsonResponse({
-          mode: 'razorpay', keyId: env.RAZORPAY_KEY_ID,
+          mode: 'razorpay', keyId: razorpayKeyId,
           orderId: localOrderId, razorpayOrderId: rzpOrder.id,
           amountPaise, amountInr: pricing.finalInr, currency: 'INR',
           productTitle: product.shortTitle,
@@ -205,7 +302,6 @@ export async function onRequest(context) {
         }, 201);
       }
 
-      // Demo mode
       await createOrder(kv, {
         id: localOrderId, razorpayOrderId: null,
         productId: product.id, productSlug: product.slug, productTitle: product.title,
@@ -227,6 +323,9 @@ export async function onRequest(context) {
       if (gatewayMode !== 'razorpay') {
         return jsonResponse({ error: 'Razorpay credentials are not active on this server.' }, 400);
       }
+      if (!kv || !signingSecret) {
+        return jsonResponse({ error: 'Server storage or signing secret is not configured.' }, 503);
+      }
 
       const body = await readJsonBody(request);
       const rzpOrderId = String(body.razorpay_order_id || '').trim();
@@ -238,7 +337,7 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Matching Razorpay order record not found.' }, 404);
       }
 
-      const valid = await verifyRazorpaySignature(env.RAZORPAY_KEY_SECRET, rzpOrderId, rzpPaymentId, rzpSignature);
+      const valid = await verifyRazorpaySignature(razorpayKeySecret, rzpOrderId, rzpPaymentId, rzpSignature);
       if (!valid) return jsonResponse({ error: 'Razorpay payment signature verification failed.' }, 400);
 
       if (order.status === 'paid') {
@@ -255,13 +354,16 @@ export async function onRequest(context) {
     }
 
     if (method === 'POST' && pathname === '/api/webhooks/razorpay') {
-      if (!env.RAZORPAY_WEBHOOK_SECRET) {
+      if (!razorpayWebhookSecret) {
         return jsonResponse({ error: 'Razorpay webhook secret not configured.' }, 503);
+      }
+      if (!kv) {
+        return jsonResponse({ error: 'Order storage (ORDERS_KV) is not bound.' }, 503);
       }
       const sig = request.headers.get('x-razorpay-signature') || '';
       const rawBody = await request.text();
 
-      if (!(await verifyRazorpayWebhookSignature(env.RAZORPAY_WEBHOOK_SECRET, rawBody, sig))) {
+      if (!(await verifyRazorpayWebhookSignature(razorpayWebhookSecret, rawBody, sig))) {
         return jsonResponse({ error: 'Invalid webhook signature.' }, 400);
       }
 
@@ -290,6 +392,9 @@ export async function onRequest(context) {
       if (gatewayMode !== 'demo') {
         return jsonResponse({ error: 'Demo completion is disabled.' }, 403);
       }
+      if (!kv || !signingSecret) {
+        return jsonResponse({ error: 'Order storage or signing secret is not configured.' }, 503);
+      }
       const body = await readJsonBody(request);
       const order = await findById(kv, body.orderId);
       if (!order || order.mode !== 'demo') {
@@ -305,6 +410,9 @@ export async function onRequest(context) {
     }
 
     if (method === 'POST' && pathname === '/api/purchases/lookup') {
+      if (!kv || !signingSecret) {
+        return jsonResponse({ error: 'Purchase lookup service is not configured yet.' }, 503);
+      }
       const body = await readJsonBody(request);
       const email = String(body.email || '').trim().toLowerCase();
       const phone = normalizePhone(body.phone);
@@ -335,6 +443,9 @@ export async function onRequest(context) {
     }
 
     if (method === 'GET' && pathname.startsWith('/api/download/')) {
+      if (!kv || !signingSecret) {
+        return jsonResponse({ error: 'Download verification service is not configured.' }, 503);
+      }
       const parts = pathname.slice('/api/download/'.length).split('/').filter(Boolean);
       if (parts.length !== 2) return jsonResponse({ error: 'Invalid download path.' }, 400);
 
@@ -352,29 +463,29 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Invalid or expired download token.' }, 403);
       }
 
-      // Generate B2 presigned URL and redirect
       const b2Config = getB2Config(env);
       if (!b2Config) {
         return jsonResponse({ error: 'PDF file storage is not configured.' }, 503);
       }
 
+      const objectKey = await resolveB2ObjectKey(b2Config, product);
       const presignedUrl = await createPresignedDownloadUrl(
         b2Config,
-        product.b2ObjectKey,
-        3600 // 1 hour validity
+        objectKey,
+        3600,
+        'GET',
+        product.fileName
       );
 
       return new Response(null, {
         status: 302,
         headers: {
           'Location': presignedUrl,
-          'Cache-Control': 'no-store',
-          'Content-Disposition': `attachment; filename="${product.fileName.replace(/["\\r\\n]/g, '')}"`
+          'Cache-Control': 'no-store'
         }
       });
     }
 
-    // 404 fallback
     return htmlResponse(renderNotFoundPage({ site }), 404);
 
   } catch (err) {

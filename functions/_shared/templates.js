@@ -127,11 +127,11 @@ export function renderHomePage({ site, products, gatewayMode }) {
   let modeBanner = '';
   if (gatewayMode === 'demo') {
     modeBanner = `<div class="notice-bar">
-        <span><strong>Preview Mode:</strong> Running with <code>ALLOW_DEMO_MODE=true</code>. You can preview every page and test checkout &amp; PDF downloads locally; add your Razorpay keys in <code>.env</code> for live payments.</span>
+        <span><strong>Preview Mode:</strong> Running with <code>ALLOW_DEMO_MODE=true</code>. You can preview every page and test checkout &amp; PDF downloads locally; add your Razorpay keys in Cloudflare Pages Environment Variables for live payments.</span>
       </div>`;
   } else if (gatewayMode === 'unconfigured') {
     modeBanner = `<div class="notice-bar">
-        <span><strong>Gateway Setup Pending:</strong> Razorpay keys are not configured in <code>.env</code>. Checkout is safely disabled until <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> are set.</span>
+        <span><strong>Gateway Setup Pending:</strong> Razorpay keys are not active in this deployment yet. Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> under Cloudflare Pages Environment Variables (Production) and redeploy.</span>
       </div>`;
   }
 
@@ -377,7 +377,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
       <div class="related-grid">${relatedHtml}</div>
     </section>
   </div>
-
+  ${gatewayMode === 'demo' ? `
   <div id="demo-checkout-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
     <div class="modal-dialog">
       <div class="modal-header">
@@ -398,14 +398,14 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
           <label class="method-option"><input type="radio" name="demoMethod" value="Card" /> Debit / Credit Card</label>
           <label class="method-option"><input type="radio" name="demoMethod" value="Netbanking" /> Netbanking</label>
         </div>
-        <p class="modal-disclaimer">No real money is charged in Preview Mode. Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> to <code>.env</code> to activate live Razorpay Checkout.</p>
+        <p class="modal-disclaimer">No real money is charged in Preview Mode. Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> to Cloudflare Pages Environment Variables to activate live Razorpay Checkout.</p>
       </div>
       <div class="modal-actions">
         <button type="button" id="demo-cancel-btn" class="btn btn-outline">Cancel</button>
         <button type="button" id="demo-pay-btn" class="btn btn-dark">Simulate Successful Payment</button>
       </div>
     </div>
-  </div>`;
+  </div>` : ''}`;
 
   return renderLayout({
     title: `${product.shortTitle} · ${site.brandName}`,

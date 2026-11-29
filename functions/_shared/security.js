@@ -85,18 +85,24 @@ export function isAllowedRequestOrigin(request, allowedOrigin) {
     return false;
   }
 
-  if (allowedOrigin) {
-    try {
-      const configured = new URL(allowedOrigin);
-      if (parsedCandidate.origin === configured.origin) return true;
-    } catch {
-      return false;
+  const cleanAllowed = String(allowedOrigin || '').trim();
+  if (cleanAllowed) {
+    for (const entry of cleanAllowed.split(',')) {
+      const raw = entry.trim();
+      if (!raw) continue;
+      const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      try {
+        const configured = new URL(normalized);
+        if (parsedCandidate.origin === configured.origin) return true;
+      } catch {
+        // Ignore malformed entry and continue checking request host
+      }
     }
   }
 
-  const host = request.headers.get('host') || '';
-  if (!host) return false;
-  return parsedCandidate.host.toLowerCase() === host.toLowerCase();
+  const reqHost = request.headers.get('host') || new URL(request.url).host;
+  if (!reqHost) return false;
+  return parsedCandidate.host.toLowerCase() === reqHost.toLowerCase();
 }
 
 /**
