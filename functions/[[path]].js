@@ -98,27 +98,6 @@ async function tryServeStaticAsset(request, env, pathname, method) {
   return null;
 }
 
-/**
- * Resolves the active Backblaze B2 object key for a product, handling alternate filename
- * (e.g. space vs underscore) cleanly if an alternate exists.
- */
-async function resolveB2ObjectKey(b2Config, product) {
-  if (!product.altB2ObjectKey) return product.b2ObjectKey;
-  try {
-    const headUrl = await createPresignedDownloadUrl(b2Config, product.b2ObjectKey, 120, 'HEAD');
-    const headRes = await fetch(headUrl, { method: 'HEAD' });
-    if (headRes.ok) return product.b2ObjectKey;
-    if (headRes.status === 404) {
-      const altHeadUrl = await createPresignedDownloadUrl(b2Config, product.altB2ObjectKey, 120, 'HEAD');
-      const altHeadRes = await fetch(altHeadUrl, { method: 'HEAD' });
-      if (altHeadRes.ok) return product.altB2ObjectKey;
-    }
-  } catch {
-    // Fall back to primary key if HEAD probe fails unexpectedly
-  }
-  return product.b2ObjectKey;
-}
-
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -213,7 +192,7 @@ export async function onRequest(context) {
       }
       return jsonResponse({
         ok: true,
-        codeVersion: '2026-11-30T1957',
+        codeVersion: '2026-11-30T2045',
         mode: gatewayMode,
         resolvedKeyId: razorpayKeyId ? razorpayKeyId.slice(0, 8) + '...' : '',
         ready: gatewayMode === 'razorpay' && kvBound && b2Configured && signingConfigured,
@@ -475,10 +454,9 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'PDF file storage is not configured.' }, 503);
       }
 
-      const objectKey = await resolveB2ObjectKey(b2Config, product);
       const presignedUrl = await createPresignedDownloadUrl(
         b2Config,
-        objectKey,
+        product.b2ObjectKey,
         3600,
         'GET',
         product.fileName
