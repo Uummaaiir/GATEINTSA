@@ -27,7 +27,7 @@ export const products = [
     title: 'GATE CSE 2027 \u2013 Core Computer Science Master Question Bank (1987\u20132026)',
     shortTitle: 'Core Computer Science Master Question Bank',
     category: 'Core Technical Subjects (Sections 2\u201310)',
-    priceInr: 89,
+    priceInr: 1,
     pages: 793,
     sizeLabel: '74.3 MB',
     yearRange: '1987\u20132026',
