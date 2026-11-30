@@ -24,7 +24,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
-  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
   ${extraHead}
 </head>
 <body>
@@ -61,6 +61,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
       <div class="footer-brand">
         <strong>${escapeHtml(site.brandName)}</strong>
         <p>${escapeHtml(site.sellerName)} · Digital academic study resources in PDF format. Payments processed securely in INR via Razorpay.</p>
+        <p class="footer-support">Support: <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></p>
       </div>
       <div class="footer-links">
         <a href="/">All PDFs</a>
@@ -315,6 +316,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
              data-razorpay-enabled="${razorpayEnabled ? 'true' : 'false'}"
              data-razorpay-key="${escapeHtml(razorpayKeyId)}">
           <div class="checkout-eyebrow">ONE-TIME PRICE · INSTANT ACCESS</div>
+          <div class="checkout-product-title">${escapeHtml(product.shortTitle)}</div>
           <div class="checkout-price-row">
             <div class="checkout-price-display">
               <span class="old-price is-hidden" id="old-price-display">${formatInr(product.priceInr)}</span>
@@ -540,7 +542,7 @@ export function renderPolicyPage({ site, pageKey }) {
         <h3>Eligible Refund Cases</h3>
         <ul class="clean-list">
           <li><strong>Duplicate payment:</strong> If your account was charged twice for the same PDF order, the duplicate charge will be refunded in full.</li>
-          <li><strong>Payment debited without access:</strong> If UPI/card/netbanking debited funds but the order failed to unlock, contact support with your Razorpay Payment ID for immediate manual verification or refund within 5–7 business days.</li>
+          <li><strong>Payment debited without access:</strong> If UPI/card/netbanking debited funds but the order failed to unlock, contact support at <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a> with your Razorpay Payment ID for immediate manual verification or refund within 5–7 business days.</li>
           <li><strong>Corrupted file:</strong> If a file fails to open properly, we will provide a verified replacement download promptly.</li>
         </ul>`
     },

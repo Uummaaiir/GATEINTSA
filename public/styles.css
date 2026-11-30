@@ -869,7 +869,15 @@ h1, h2, h3 {
   font-weight: 700;
   letter-spacing: 0.07em;
   color: var(--accent);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+}
+
+.checkout-product-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.32;
+  color: var(--text-primary);
+  margin-bottom: 10px;
 }
 
 .checkout-price-row {
@@ -1045,6 +1053,11 @@ h1, h2, h3 {
   margin: 12px 0 0;
   font-size: 12.5px;
   color: var(--text-muted);
+  text-align: center;
+}
+
+.checkout-security-note svg {
+  flex-shrink: 0;
 }
 
 .already-bought-row {
@@ -1357,6 +1370,10 @@ h1, h2, h3 {
   max-width: 56ch;
 }
 
+.footer-brand .footer-support {
+  margin-top: 6px;
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -1388,6 +1405,7 @@ h1, h2, h3 {
 
   .product-sidebar {
     position: static;
+    order: -1;
   }
 
   .related-grid {
@@ -1398,6 +1416,20 @@ h1, h2, h3 {
 @media (max-width: 680px) {
   .container {
     padding: 0 14px;
+  }
+
+  .page-wrap {
+    padding-top: 14px;
+    padding-bottom: 40px;
+  }
+
+  .breadcrumb {
+    margin-bottom: 12px;
+    font-size: 12.5px;
+  }
+
+  .product-layout {
+    gap: 20px;
   }
 
   .topbar-inner {
