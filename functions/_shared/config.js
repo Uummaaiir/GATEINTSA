@@ -200,6 +200,27 @@ export const coupons = [
   }
 ];
 
+function firstNonEmptyEnv(env, keys) {
+  for (const key of keys) {
+    const val = String((env && env[key]) || '').trim();
+    if (val) return val;
+  }
+  return '';
+}
+
+/**
+ * Resolves Razorpay credentials from Cloudflare env bindings, supporting both
+ * standard RAZORPAY_KEY_* names and LIVE_API_KEY / LIVE_KEY_SECRET aliases.
+ * @param {object} env - Cloudflare Workers env bindings
+ * @returns {{ keyId: string, keySecret: string }}
+ */
+export function resolveRazorpayCredentials(env) {
+  return {
+    keyId: firstNonEmptyEnv(env, ['RAZORPAY_KEY_ID', 'LIVE_API_KEY', 'RAZORPAY_API_KEY']),
+    keySecret: firstNonEmptyEnv(env, ['RAZORPAY_KEY_SECRET', 'LIVE_KEY_SECRET', 'RAZORPAY_API_SECRET'])
+  };
+}
+
 /**
  * Resolves the checkout gateway mode from environment variables.
  * Fails closed: if Razorpay keys are absent and demo is not explicitly allowed, checkout is disabled.
@@ -207,10 +228,9 @@ export const coupons = [
  * @returns {'razorpay'|'demo'|'unconfigured'}
  */
 export function resolveGatewayMode(env) {
-  const keyId = String(env.RAZORPAY_KEY_ID || '').trim();
-  const keySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  const { keyId, keySecret } = resolveRazorpayCredentials(env);
   if (keyId && keySecret) return 'razorpay';
-  if (String(env.ALLOW_DEMO_MODE || '').trim() === 'true' && String(env.ENVIRONMENT || '').trim() !== 'production') {
+  if (String(env?.ALLOW_DEMO_MODE || '').trim() === 'true' && String(env?.ENVIRONMENT || '').trim() !== 'production') {
     return 'demo';
   }
   return 'unconfigured';

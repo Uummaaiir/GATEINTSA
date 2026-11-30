@@ -4,16 +4,16 @@
  */
 
 import { hmacSha256Hex, timingSafeEqual } from './crypto-utils.js';
+import { resolveRazorpayCredentials } from './config.js';
 
 /**
  * Creates a Razorpay order via their REST API.
- * @param {object} env - Cloudflare env with RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET
+ * @param {object} env - Cloudflare env with Razorpay credentials
  * @param {{ amountPaise: number, currency: string, receipt: string, notes?: Record<string,string> }} payload
  * @returns {Promise<object>}
  */
 export async function createRazorpayOrder(env, payload) {
-  const keyId = String(env.RAZORPAY_KEY_ID || '').trim();
-  const keySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  const { keyId, keySecret } = resolveRazorpayCredentials(env);
   const auth = btoa(`${keyId}:${keySecret}`);
   const body = JSON.stringify({
     amount: payload.amountPaise,
@@ -34,7 +34,9 @@ export async function createRazorpayOrder(env, payload) {
   const data = await res.json();
   if (!res.ok) {
     const msg = (data.error && data.error.description) || `Razorpay API returned HTTP ${res.status}`;
-    throw new Error(msg);
+    const err = new Error(msg);
+    err.status = res.status >= 400 && res.status < 500 ? 400 : 502;
+    throw err;
   }
   return data;
 }

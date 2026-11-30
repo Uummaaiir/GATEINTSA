@@ -336,7 +336,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
               <label for="buyer-phone">Phone number</label>
               <div class="phone-input-wrap">
                 <span class="phone-prefix">+91</span>
-                <input id="buyer-phone" name="phone" type="tel" autocomplete="tel" placeholder="98765 43210" maxlength="15" required />
+                <input id="buyer-phone" name="phone" type="tel" autocomplete="tel" placeholder="98765 43210" maxlength="18" required />
               </div>
             </div>
             <div class="field-group">

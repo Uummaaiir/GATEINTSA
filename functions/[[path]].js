@@ -19,7 +19,7 @@
  *   B2_ENDPOINT             - Backblaze B2 S3 endpoint
  */
 
-import { site, products, coupons, resolveGatewayMode, findProductBySlug, findProductById } from './_shared/config.js';
+import { site, products, coupons, resolveGatewayMode, resolveRazorpayCredentials, findProductBySlug, findProductById } from './_shared/config.js';
 import { getSecurityHeaders, htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
 import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage } from './_shared/templates.js';
 import { createRazorpayOrder, verifyRazorpaySignature, verifyRazorpayWebhookSignature } from './_shared/razorpay.js';
@@ -141,8 +141,7 @@ export async function onRequest(context) {
 
   const gatewayMode = resolveGatewayMode(env);
   const signingSecret = resolveSigningSecret(env);
-  const razorpayKeyId = String(env.RAZORPAY_KEY_ID || '').trim();
-  const razorpayKeySecret = String(env.RAZORPAY_KEY_SECRET || '').trim();
+  const { keyId: razorpayKeyId, keySecret: razorpayKeySecret } = resolveRazorpayCredentials(env);
   const razorpayWebhookSecret = String(env.RAZORPAY_WEBHOOK_SECRET || '').trim();
   const kv = env.ORDERS_KV;
 
