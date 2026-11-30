@@ -206,9 +206,16 @@ export async function onRequest(context) {
       const b2Configured = Boolean(getB2Config(env));
       const kvBound = Boolean(kv);
       const signingConfigured = Boolean(signingSecret);
+      const credentialNames = ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'LIVE_API_KEY', 'LIVE_KEY_SECRET', 'RAZORPAY_API_KEY', 'RAZORPAY_API_SECRET'];
+      const envPresent = {};
+      for (const name of credentialNames) {
+        envPresent[name] = Boolean(String(env[name] || '').trim());
+      }
       return jsonResponse({
         ok: true,
+        codeVersion: '2026-11-30T1957',
         mode: gatewayMode,
+        resolvedKeyId: razorpayKeyId ? razorpayKeyId.slice(0, 8) + '...' : '',
         ready: gatewayMode === 'razorpay' && kvBound && b2Configured && signingConfigured,
         checks: {
           razorpayConfigured: gatewayMode === 'razorpay',
@@ -216,6 +223,7 @@ export async function onRequest(context) {
           b2Configured,
           signingSecretConfigured: Boolean(String(env.SIGNING_SECRET || '').trim())
         },
+        envPresent,
         productsCount: products.length,
         maxPriceInr: site.maxPriceInr
       });
