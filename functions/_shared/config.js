@@ -193,9 +193,9 @@ export const products = [
 export const coupons = [
   {
     code: 'GATE2027',
-    discountPercent: 10,
+    discountPercent: 50,
     active: true,
-    description: '10% promotional discount (keeps minimum payable >= \u20b91)'
+    description: '50% promotional discount (keeps minimum payable >= \u20b91)'
   }
 ];
 
