@@ -2,6 +2,70 @@
   'use strict';
 
   var STORAGE_KEY = 'gate_insta_purchases_v1';
+  var THEME_KEY = 'gate_insta_theme_v1';
+
+  // ── Theme Toggle (Dark Default) ──
+  var themeBtn = document.getElementById('theme-toggle-btn');
+  function syncThemeAria(theme) {
+    if (!themeBtn) return;
+    themeBtn.setAttribute(
+      'aria-label',
+      theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+    );
+  }
+  syncThemeAria(document.documentElement.getAttribute('data-theme') || 'dark');
+
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var current = document.documentElement.getAttribute('data-theme') || 'dark';
+      var next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      syncThemeAria(next);
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch (e) {}
+    });
+  }
+
+  // ── Promo Coupon Copy Buttons ──
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        var temp = document.createElement('textarea');
+        temp.value = text;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'absolute';
+        temp.style.left = '-9999px';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        resolve();
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  var copyButtons = document.querySelectorAll('[data-copy-coupon]');
+  copyButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var code = btn.getAttribute('data-copy-coupon');
+      if (!code) return;
+      var labelEl = btn.querySelector('.promo-copy-label');
+      copyTextToClipboard(code).then(function () {
+        btn.classList.add('is-copied');
+        if (labelEl) labelEl.textContent = 'Copied ✓';
+        setTimeout(function () {
+          btn.classList.remove('is-copied');
+          if (labelEl) labelEl.textContent = 'Copy ' + code;
+        }, 2000);
+      }).catch(function () {});
+    });
+  });
 
   function formatInr(val) {
     return '₹' + Number(val).toLocaleString('en-IN');
@@ -48,7 +112,7 @@
 
     var actions = document.createElement('div');
     var dlLink = document.createElement('a');
-    dlLink.className = 'btn btn-dark btn-sm';
+    dlLink.className = 'btn btn-primary btn-sm';
     dlLink.href = item.downloadUrl;
     dlLink.textContent = 'Download PDF';
     actions.appendChild(dlLink);
@@ -87,12 +151,15 @@
     var btnPriceText = document.getElementById('btn-price-text');
     var oldPriceEl = document.getElementById('old-price-display');
     var finalPriceEl = document.getElementById('final-price-display');
+    var discountBadgeEl = document.getElementById('discount-badge-display');
 
     var toggleCouponBtn = document.getElementById('toggle-coupon-btn');
     var couponBox = document.getElementById('coupon-box');
     var couponInput = document.getElementById('coupon-code');
     var applyCouponBtn = document.getElementById('apply-coupon-btn');
     var couponFeedback = document.getElementById('coupon-feedback');
+    var featuredTicket = document.getElementById('featured-coupon-ticket');
+    var quickApplyBtn = document.getElementById('quick-apply-coupon-btn');
 
     var activeCoupon = '';
     var pendingDemoOrderId = '';
@@ -120,55 +187,119 @@
       btnPriceText.textContent = formatInr(finalInr);
       if (finalInr < basePrice) {
         oldPriceEl.classList.remove('is-hidden');
+        if (discountBadgeEl) {
+          var pct = Math.round(((basePrice - finalInr) / basePrice) * 100);
+          discountBadgeEl.textContent = pct + '% OFF';
+          discountBadgeEl.classList.remove('is-hidden');
+        }
       } else {
         oldPriceEl.classList.add('is-hidden');
+        if (discountBadgeEl) {
+          discountBadgeEl.textContent = '';
+          discountBadgeEl.classList.add('is-hidden');
+        }
       }
     }
 
-    if (toggleCouponBtn) {
+    function syncFeaturedTicketState() {
+      if (!featuredTicket || !quickApplyBtn) return;
+      var ticketCode = (featuredTicket.getAttribute('data-coupon-code') || '').toUpperCase();
+      var applied = Boolean(activeCoupon && activeCoupon.toUpperCase() === ticketCode);
+      featuredTicket.classList.toggle('is-applied', applied);
+      quickApplyBtn.textContent = applied ? 'Remove' : 'Apply';
+    }
+
+    function clearCoupon(message) {
+      activeCoupon = '';
+      if (couponInput) couponInput.value = '';
+      updateDisplayedPrice(basePrice);
+      syncFeaturedTicketState();
+      if (couponFeedback) {
+        couponFeedback.className = 'coupon-feedback';
+        couponFeedback.textContent = message || '';
+      }
+    }
+
+    async function applyCouponCode(rawCode) {
+      var code = (rawCode || '').trim();
+      if (couponFeedback) couponFeedback.className = 'coupon-feedback';
+      if (!code) {
+        clearCoupon('Coupon cleared.');
+        return;
+      }
+      try {
+        var res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productSlug: productSlug, couponCode: code })
+        });
+        var data = await res.json();
+        if (!res.ok) {
+          activeCoupon = '';
+          updateDisplayedPrice(basePrice);
+          syncFeaturedTicketState();
+          if (couponFeedback) {
+            couponFeedback.classList.add('is-err');
+            couponFeedback.textContent = data.error || 'Invalid coupon code.';
+          }
+          return;
+        }
+        activeCoupon = data.code;
+        if (couponInput) couponInput.value = data.code;
+        updateDisplayedPrice(data.finalInr);
+        syncFeaturedTicketState();
+        if (couponFeedback) {
+          couponFeedback.classList.add('is-ok');
+          couponFeedback.textContent =
+            'Coupon ' + data.code + ' applied (-' + formatInr(data.discountInr) + ').';
+        }
+      } catch (err) {
+        if (couponFeedback) {
+          couponFeedback.classList.add('is-err');
+          couponFeedback.textContent = 'Could not validate coupon right now.';
+        }
+      }
+    }
+
+    if (toggleCouponBtn && couponBox) {
       toggleCouponBtn.addEventListener('click', function () {
         couponBox.classList.toggle('is-hidden');
-        if (!couponBox.classList.contains('is-hidden')) {
+        if (!couponBox.classList.contains('is-hidden') && couponInput) {
           couponInput.focus();
         }
       });
     }
 
-    if (applyCouponBtn) {
-      applyCouponBtn.addEventListener('click', async function () {
-        var code = (couponInput.value || '').trim();
-        couponFeedback.className = 'coupon-feedback';
-        if (!code) {
-          activeCoupon = '';
-          updateDisplayedPrice(basePrice);
-          couponFeedback.textContent = 'Coupon cleared.';
+    if (quickApplyBtn && featuredTicket) {
+      quickApplyBtn.addEventListener('click', function () {
+        var ticketCode = (featuredTicket.getAttribute('data-coupon-code') || '').trim();
+        if (activeCoupon && activeCoupon.toUpperCase() === ticketCode.toUpperCase()) {
+          clearCoupon('Coupon removed.');
           return;
         }
-        try {
-          var res = await fetch('/api/coupons/validate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ productSlug: productSlug, couponCode: code })
-          });
-          var data = await res.json();
-          if (!res.ok) {
-            activeCoupon = '';
-            updateDisplayedPrice(basePrice);
-            couponFeedback.classList.add('is-err');
-            couponFeedback.textContent = data.error || 'Invalid coupon code.';
-            return;
-          }
-          activeCoupon = data.code;
-          updateDisplayedPrice(data.finalInr);
-          couponFeedback.classList.add('is-ok');
-          couponFeedback.textContent =
-            'Coupon ' + data.code + ' applied (-' + formatInr(data.discountInr) + ').';
-        } catch (err) {
-          couponFeedback.classList.add('is-err');
-          couponFeedback.textContent = 'Could not validate coupon right now.';
+        applyCouponCode(ticketCode);
+      });
+    }
+
+    if (applyCouponBtn && couponInput) {
+      applyCouponBtn.addEventListener('click', function () {
+        applyCouponCode(couponInput.value);
+      });
+      couponInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCouponCode(couponInput.value);
         }
       });
     }
+
+    // Auto-apply coupon passed via query parameter (?coupon=GATE2027)
+    try {
+      var initialCoupon = new URLSearchParams(window.location.search).get('coupon');
+      if (initialCoupon && initialCoupon.trim()) {
+        applyCouponCode(initialCoupon.trim());
+      }
+    } catch (e) {}
 
     function closeDemoModal() {
       if (demoModal) demoModal.classList.add('is-hidden');

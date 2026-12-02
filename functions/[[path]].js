@@ -19,7 +19,7 @@
  *   B2_ENDPOINT             - Backblaze B2 S3 endpoint
  */
 
-import { site, products, coupons, resolveGatewayMode, resolveRazorpayCredentials, findProductBySlug, findProductById } from './_shared/config.js';
+import { site, products, coupons, getFeaturedCoupon, calculateCouponDiscount, resolveGatewayMode, resolveRazorpayCredentials, findProductBySlug, findProductById } from './_shared/config.js';
 import { getSecurityHeaders, htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
 import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage } from './_shared/templates.js';
 import { createRazorpayOrder, verifyRazorpaySignature, verifyRazorpayWebhookSignature } from './_shared/razorpay.js';
@@ -30,6 +30,11 @@ import { createPresignedDownloadUrl, getB2Config } from './_shared/b2-presign.js
 const STATIC_MIME_MAP = new Map([
   ['/styles.css', 'text/css; charset=utf-8'],
   ['/app.js', 'application/javascript; charset=utf-8'],
+  ['/theme-init.js', 'application/javascript; charset=utf-8'],
+  ['/covers/core-cs.jpg', 'image/jpeg'],
+  ['/covers/engineering-maths.jpg', 'image/jpeg'],
+  ['/covers/general-aptitude.jpg', 'image/jpeg'],
+  ['/covers/priority-tables.jpg', 'image/jpeg'],
   ['/covers/core-cs.svg', 'image/svg+xml'],
   ['/covers/engineering-maths.svg', 'image/svg+xml'],
   ['/covers/general-aptitude.svg', 'image/svg+xml'],
@@ -47,10 +52,8 @@ function applyCouponPricing(product, rawCouponCode) {
   const match = coupons.find(c => c.active === true && String(c.code || '').toUpperCase() === code);
   if (!match) return { finalInr: product.priceInr, discountInr: 0, couponApplied: null, couponError: 'Invalid or expired coupon code.' };
 
-  const percent = Number(match.discountPercent || 0);
-  const rawDiscount = Math.floor((product.priceInr * percent) / 100);
-  const finalInr = Math.max(1, product.priceInr - rawDiscount);
-  return { finalInr, discountInr: product.priceInr - finalInr, couponApplied: code, couponError: null };
+  const { finalInr, discountInr } = calculateCouponDiscount(product.priceInr, match);
+  return { finalInr, discountInr, couponApplied: code, couponError: null };
 }
 
 function resolveSigningSecret(env) {
@@ -132,8 +135,10 @@ export async function onRequest(context) {
     }
 
     // ─── Page Routes ───
+    const featuredCoupon = getFeaturedCoupon();
+
     if (method === 'GET' && pathname === '/') {
-      return htmlResponse(renderHomePage({ site, products, gatewayMode }));
+      return htmlResponse(renderHomePage({ site, products, gatewayMode, featuredCoupon }));
     }
 
     if (method === 'GET' && pathname.startsWith('/p/')) {
@@ -144,7 +149,7 @@ export async function onRequest(context) {
       }
       const related = products.filter(p => p.slug !== slug);
       return htmlResponse(renderProductPage({
-        site, product, related, gatewayMode, razorpayKeyId
+        site, product, related, gatewayMode, razorpayKeyId, featuredCoupon
       }));
     }
 

@@ -1,7 +1,8 @@
 /**
  * HTML template rendering for Cloudflare Pages Functions.
- * ES module port of src/templates.js — identical HTML output.
  */
+
+import { calculateCouponDiscount } from './config.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -16,15 +17,36 @@ function formatInr(amountInr) {
   return `₹${Number(amountInr).toLocaleString('en-IN')}`;
 }
 
+function renderPromoBanner(featuredCoupon) {
+  if (!featuredCoupon || !featuredCoupon.active) return '';
+  const code = escapeHtml(featuredCoupon.code);
+  const pct = Number(featuredCoupon.discountPercent || 0);
+  return `
+    <div class="promo-strip" role="region" aria-label="Promotional discount offer">
+      <div class="promo-strip-copy">
+        <span class="promo-badge">${pct}% OFF</span>
+        <span>Limited Offer: Use coupon <strong class="promo-code-inline">${code}</strong> at checkout for ${pct}% off any PDF textbook</span>
+      </div>
+      <button type="button" class="promo-copy-btn" data-copy-coupon="${code}" aria-label="Copy coupon code ${code}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        <span class="promo-copy-label">Copy ${code}</span>
+      </button>
+    </div>`;
+}
+
 function renderLayout({ title, description, site, bodyHtml, activeNav = '', extraHead = '' }) {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <script src="/theme-init.js?v=1"></script>
+  <link rel="stylesheet" href="/styles.css?v=4" />
   ${extraHead}
 </head>
 <body>
@@ -33,10 +55,8 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
       <a href="/" class="brand">
         <span class="brand-mark" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <line x1="8" y1="13" x2="16" y2="13"/>
-            <line x1="8" y1="17" x2="13" y2="17"/>
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
           </svg>
         </span>
         <span class="brand-text">
@@ -44,11 +64,31 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
           <span class="brand-sub">GATE CSE 2027</span>
         </span>
       </a>
-      <nav class="topnav" aria-label="Primary navigation">
-        <a href="/" class="nav-link ${activeNav === 'catalog' ? 'is-active' : ''}">Catalog</a>
-        <a href="/library" class="nav-link ${activeNav === 'library' ? 'is-active' : ''}">My Purchases</a>
-        <a href="/contact" class="nav-link ${activeNav === 'contact' ? 'is-active' : ''}">Support</a>
-      </nav>
+      <div class="topbar-right">
+        <nav class="topnav" aria-label="Primary navigation">
+          <a href="/" class="nav-link ${activeNav === 'catalog' ? 'is-active' : ''}">Catalog</a>
+          <a href="/library" class="nav-link ${activeNav === 'library' ? 'is-active' : ''}">My Purchases</a>
+          <a href="/contact" class="nav-link ${activeNav === 'contact' ? 'is-active' : ''}">Support</a>
+        </nav>
+        <button type="button" id="theme-toggle-btn" class="theme-toggle" aria-label="Switch to light mode" title="Toggle dark or light mode">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <span class="theme-label-light">Light</span>
+          <span class="theme-label-dark">Dark</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -60,7 +100,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
     <div class="container footer-inner">
       <div class="footer-brand">
         <strong>${escapeHtml(site.brandName)}</strong>
-        <p>${escapeHtml(site.sellerName)} · Digital academic study resources in PDF format. Payments processed securely in INR via Razorpay.</p>
+        <p>${escapeHtml(site.sellerName)} · Digital academic study textbooks in PDF format. Payments processed securely in INR via Razorpay.</p>
         <p class="footer-support">Support: <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></p>
       </div>
       <div class="footer-links">
@@ -74,56 +114,79 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
     </div>
   </footer>
 
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=4" defer></script>
 </body>
 </html>`;
 }
 
-export function renderHomePage({ site, products, gatewayMode }) {
-  const totalPages = products.reduce((sum, p) => sum + Number(p.pages || 0), 0);
-  const prices = products.map(p => p.priceInr);
-  const minPrice = Math.min(...prices);
-  const maxPrice = Math.max(...prices);
+export function renderHomePage({ site, products, gatewayMode, featuredCoupon = null }) {
+  const sortedProducts = [...products].sort((a, b) => a.priceInr - b.priceInr);
+  const totalPages = sortedProducts.reduce((sum, p) => sum + Number(p.pages || 0), 0);
+  const minPrice = Math.min(...sortedProducts.map(p => p.priceInr));
+  const maxPrice = Math.max(...sortedProducts.map(p => p.priceInr));
+  const minDeal = featuredCoupon ? calculateCouponDiscount(minPrice, featuredCoupon) : null;
 
-  const cardsHtml = products.map(p => `
+  const cardsHtml = sortedProducts.map((p, idx) => {
+    const deal = featuredCoupon ? calculateCouponDiscount(p.priceInr, featuredCoupon) : null;
+    const buyHref = featuredCoupon
+      ? `/p/${escapeHtml(p.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
+      : `/p/${escapeHtml(p.slug)}`;
+
+    return `
     <article class="catalog-card">
-      <a href="/p/${escapeHtml(p.slug)}" class="catalog-cover-link">
-        <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="catalog-cover" loading="lazy" />
+      <a href="${buyHref}" class="catalog-cover-link" aria-label="Open ${escapeHtml(p.shortTitle)}">
+        <div class="book-frame">
+          <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="catalog-cover" loading="${idx < 2 ? 'eager' : 'lazy'}" />
+        </div>
       </a>
       <div class="catalog-body">
-        <div class="catalog-meta-top">
-          <span class="category-tag">${escapeHtml(p.category)}</span>
-          <span class="file-stat">${escapeHtml(p.pages)} pages · ${escapeHtml(p.sizeLabel)}</span>
-        </div>
         <h2 class="catalog-title">
-          <a href="/p/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a>
+          <a href="${buyHref}">${escapeHtml(p.shortTitle)}</a>
         </h2>
-        <p class="catalog-summary">${escapeHtml(p.summary)}</p>
-        <div class="catalog-specs">
-          <span>Coverage: <strong>${escapeHtml(p.yearRange)}</strong></span>
-          <span>Scope: <strong>${escapeHtml(p.questionCount)}</strong></span>
-        </div>
+        <p class="book-meta-line">${escapeHtml(p.pages)} Pages · ${escapeHtml(p.questionCount)} · ${escapeHtml(p.sizeLabel)}</p>
         <div class="catalog-footer">
-          <div class="price-group">
-            <span class="price-value">${formatInr(p.priceInr)}</span>
-            <span class="price-note">One-time · PDF</span>
+          ${deal ? `
+          <div class="price-block">
+            <div class="price-main-row">
+              <span class="price-value">${formatInr(deal.finalInr)}</span>
+              <span class="price-mrp">${formatInr(p.priceInr)}</span>
+              <span class="price-off-tag">${deal.discountPercent}% OFF</span>
+            </div>
+            <div class="coupon-hint-line">
+              Code <code>${escapeHtml(featuredCoupon.code)}</code> · Instant PDF
+            </div>
           </div>
-          <a href="/p/${escapeHtml(p.slug)}" class="btn btn-dark btn-sm">View &amp; Buy</a>
+          <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">Buy Now · ${formatInr(deal.finalInr)} →</a>` : `
+          <div class="price-block">
+            <div class="price-main-row">
+              <span class="price-value">${formatInr(p.priceInr)}</span>
+              <span class="price-note">One-time · PDF</span>
+            </div>
+          </div>
+          <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">Buy Now · ${formatInr(p.priceInr)} →</a>`}
         </div>
       </div>
-    </article>`).join('');
+    </article>`;
+  }).join('');
 
-  const tableRowsHtml = products.map(p => `
+  const tableRowsHtml = sortedProducts.map(p => {
+    const deal = featuredCoupon ? calculateCouponDiscount(p.priceInr, featuredCoupon) : null;
+    const rowHref = featuredCoupon
+      ? `/p/${escapeHtml(p.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
+      : `/p/${escapeHtml(p.slug)}`;
+    return `
     <tr>
-      <td><a href="/p/${escapeHtml(p.slug)}" class="table-title-link">${escapeHtml(p.shortTitle)}</a></td>
+      <td><a href="${rowHref}" class="table-title-link">${escapeHtml(p.shortTitle)}</a></td>
       <td>${escapeHtml(p.category)}</td>
       <td class="num">${escapeHtml(p.yearRange)}</td>
       <td class="num">${escapeHtml(p.pages)}</td>
       <td class="num">${escapeHtml(p.sizeLabel)}</td>
       <td>${escapeHtml(p.questionCount)}</td>
       <td class="num price-cell">${formatInr(p.priceInr)}</td>
-      <td class="action-cell"><a href="/p/${escapeHtml(p.slug)}" class="text-link">Open →</a></td>
-    </tr>`).join('');
+      ${featuredCoupon ? `<td class="num deal-price-cell">${formatInr(deal.finalInr)}</td>` : ''}
+      <td class="action-cell"><a href="${rowHref}" class="text-link">Buy →</a></td>
+    </tr>`;
+  }).join('');
 
   let modeBanner = '';
   if (gatewayMode === 'demo') {
@@ -140,17 +203,18 @@ export function renderHomePage({ site, products, gatewayMode }) {
   <section class="store-header-band">
     <div class="container">
       ${modeBanner}
+      ${renderPromoBanner(featuredCoupon)}
       <div class="store-hero-card">
         <div class="store-hero-main">
           <span class="eyebrow">OFFICIAL IIT MADRAS GATE 2027 SYLLABUS ALIGNED</span>
-          <h1>${escapeHtml(site.brandName)} — GATE CSE 2027 Study Resources</h1>
-          <p class="store-lead">${escapeHtml(site.storeSubtitle)}. Organized by historical topic yield and modern CBT mark distribution so preparation tracks what is actually tested.</p>
+          <h1>${escapeHtml(site.brandName)} — GATE CSE 2027 Textbooks</h1>
+          <p class="store-lead">${escapeHtml(site.storeSubtitle)}. Arranged by exam weightage &amp; priority order for instant download.</p>
         </div>
         <dl class="store-stats" aria-label="Catalog summary">
-          <div class="stat-box"><dt>Catalog</dt><dd>${products.length} PDFs</dd></div>
+          <div class="stat-box"><dt>Volumes</dt><dd>${sortedProducts.length} PDFs</dd></div>
           <div class="stat-box"><dt>Total Pages</dt><dd>${totalPages.toLocaleString('en-IN')}</dd></div>
-          <div class="stat-box"><dt>Pricing (INR)</dt><dd>${formatInr(minPrice)} – ${formatInr(maxPrice)}</dd></div>
-          <div class="stat-box"><dt>Checkout</dt><dd>Razorpay INR</dd></div>
+          <div class="stat-box"><dt>Starts At</dt><dd>${minDeal ? `${formatInr(minDeal.finalInr)} w/ ${escapeHtml(featuredCoupon.code)}` : `${formatInr(minPrice)} – ${formatInr(maxPrice)}`}</dd></div>
+          <div class="stat-box"><dt>Delivery</dt><dd>Instant PDF</dd></div>
         </dl>
       </div>
     </div>
@@ -159,8 +223,11 @@ export function renderHomePage({ site, products, gatewayMode }) {
   <section class="section-block">
     <div class="container">
       <div class="section-head">
-        <h2>Available Reference PDFs</h2>
-        <span class="section-sub">Select any volume to view full subject coverage, breakdown tables, and instant checkout.</span>
+        <div>
+          <h2>GATE CSE 2027 Textbook Series</h2>
+          <span class="section-sub">Tap any textbook cover to inspect full contents or buy directly via UPI / Card.</span>
+        </div>
+        <span class="sort-pill">Price: Low → High</span>
       </div>
       <div class="catalog-grid">
         ${cardsHtml}
@@ -173,13 +240,13 @@ export function renderHomePage({ site, products, gatewayMode }) {
       <div class="card">
         <div class="card-head">
           <h2>Volume Specifications &amp; Pricing Comparison</h2>
-          <p>Side-by-side summary of all four downloadable PDFs in the catalog.</p>
+          <p>All four downloadable PDF textbooks ordered from lowest to highest price.</p>
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Resource</th><th>Section</th><th class="num">Years</th><th class="num">Pages</th><th class="num">Size</th><th>Questions / Scope</th><th class="num">Price</th><th></th>
+                <th>Resource</th><th>Section</th><th class="num">Years</th><th class="num">Pages</th><th class="num">Size</th><th>Questions / Scope</th><th class="num">Price</th>${featuredCoupon ? `<th class="num">With ${escapeHtml(featuredCoupon.code)}</th>` : ''}<th></th>
               </tr>
             </thead>
             <tbody>
@@ -194,7 +261,7 @@ export function renderHomePage({ site, products, gatewayMode }) {
   return renderLayout({ title: site.storeTitle, description: site.storeSubtitle, site, bodyHtml, activeNav: 'catalog' });
 }
 
-export function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId }) {
+export function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId, featuredCoupon = null }) {
   const badgesHtml = (product.badges || []).map(b => `<span class="meta-pill">${escapeHtml(b)}</span>`).join('');
   const howBuiltHtml = (product.howBuilt || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
   const whatsInsideHtml = (product.whatsInside || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
@@ -207,20 +274,36 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
       <tr>${row.map((cell, i) => `<td class="${i > 0 ? 'num' : ''}">${escapeHtml(cell)}</td>`).join('')}</tr>`
   ).join('');
 
-  const relatedHtml = related.map(item => `
-    <a href="/p/${escapeHtml(item.slug)}" class="related-card">
+  const sortedRelated = [...related].sort((a, b) => a.priceInr - b.priceInr);
+  const relatedHtml = sortedRelated.map(item => {
+    const deal = featuredCoupon ? calculateCouponDiscount(item.priceInr, featuredCoupon) : null;
+    const itemHref = featuredCoupon
+      ? `/p/${escapeHtml(item.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
+      : `/p/${escapeHtml(item.slug)}`;
+    return `
+    <a href="${itemHref}" class="related-card">
       <div class="related-thumb-wrap">
-        <img src="${escapeHtml(item.coverImage)}" alt="${escapeHtml(item.shortTitle)}" class="related-thumb" loading="lazy" />
+        <div class="book-frame book-frame-sm">
+          <img src="${escapeHtml(item.coverImage)}" alt="${escapeHtml(item.shortTitle)}" class="related-thumb" loading="lazy" />
+        </div>
       </div>
       <div class="related-info">
         <span class="related-seller">${escapeHtml(item.pages)} PAGES · ${escapeHtml(item.sizeLabel)}</span>
-        <h3>${escapeHtml(item.title)}</h3>
-        <span class="related-price">${formatInr(item.priceInr)}</span>
+        <h3>${escapeHtml(item.shortTitle)}</h3>
+        <div class="related-price-row">
+          ${deal ? `
+            <span class="related-price">${formatInr(deal.finalInr)}</span>
+            <span class="price-mrp">${formatInr(item.priceInr)}</span>
+            <span class="price-off-tag">${deal.discountPercent}% OFF</span>
+          ` : `<span class="related-price">${formatInr(item.priceInr)}</span>`}
+        </div>
       </div>
-    </a>`).join('');
+    </a>`;
+  }).join('');
 
   const razorpayEnabled = gatewayMode === 'razorpay';
   const razorpayScript = razorpayEnabled ? '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>' : '';
+  const featuredDeal = featuredCoupon ? calculateCouponDiscount(product.priceInr, featuredCoupon) : null;
 
   let modeNoticeHtml = '';
   if (gatewayMode === 'demo') {
@@ -235,6 +318,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
 
   const bodyHtml = `
   <div class="container page-wrap">
+    ${renderPromoBanner(featuredCoupon)}
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/">Catalog</a>
       <span aria-hidden="true">/</span>
@@ -243,14 +327,19 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
 
     <div class="product-layout">
       <div class="product-main">
-        <div class="cover-frame">
-          <img src="${escapeHtml(product.coverImage)}" alt="${escapeHtml(product.title)}" class="hero-cover-img" />
-        </div>
+        <div class="product-hero-showcase">
+          <div class="cover-frame">
+            <div class="book-frame book-frame-lg">
+              <img src="${escapeHtml(product.coverImage)}" alt="${escapeHtml(product.title)}" class="hero-cover-img" />
+            </div>
+          </div>
 
-        <div class="product-title-block">
-          <span class="category-tag">${escapeHtml(product.category)}</span>
-          <h1>${escapeHtml(product.title)}</h1>
-          <div class="pill-row">${badgesHtml}</div>
+          <div class="product-title-block">
+            <span class="category-tag">${escapeHtml(product.category)}</span>
+            <h1>${escapeHtml(product.title)}</h1>
+            <p class="product-hero-summary">${escapeHtml(product.summary)}</p>
+            <div class="pill-row">${badgesHtml}</div>
+          </div>
         </div>
 
         <section class="card content-card">
@@ -319,17 +408,30 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
           <div class="checkout-product-title">${escapeHtml(product.shortTitle)}</div>
           <div class="checkout-price-row">
             <div class="checkout-price-display">
-              <span class="old-price is-hidden" id="old-price-display">${formatInr(product.priceInr)}</span>
               <span class="current-price" id="final-price-display">${formatInr(product.priceInr)}</span>
+              <span class="old-price is-hidden" id="old-price-display">${formatInr(product.priceInr)}</span>
+              <span class="price-off-tag is-hidden" id="discount-badge-display"></span>
             </div>
             <span class="downloadable-pill">Downloadable</span>
           </div>
 
           ${modeNoticeHtml}
 
+          ${featuredCoupon && featuredDeal ? `
+          <div class="coupon-offer-ticket" id="featured-coupon-ticket" data-coupon-code="${escapeHtml(featuredCoupon.code)}">
+            <div class="ticket-left">
+              <span class="ticket-badge">${featuredDeal.discountPercent}% OFF</span>
+              <div class="ticket-copy">
+                <strong>Coupon: ${escapeHtml(featuredCoupon.code)}</strong>
+                <span>Save ${formatInr(featuredDeal.discountInr)} → Pay ${formatInr(featuredDeal.finalInr)}</span>
+              </div>
+            </div>
+            <button type="button" id="quick-apply-coupon-btn" class="btn btn-coupon btn-sm">Apply</button>
+          </div>` : ''}
+
           <form id="checkout-form" novalidate>
             <div class="field-group">
-              <label for="buyer-email">Email <span class="label-hint">(where your receipt &amp; access link are linked)</span></label>
+              <label for="buyer-email">Email <span class="label-hint">(where receipt &amp; PDF link are linked)</span></label>
               <input id="buyer-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required />
             </div>
             <div class="field-group">
@@ -344,17 +446,17 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
               <input id="buyer-name" name="name" type="text" autocomplete="name" placeholder="Your full name" maxlength="80" />
             </div>
             <div class="coupon-section">
-              <button type="button" id="toggle-coupon-btn" class="coupon-toggle">Have a coupon code?</button>
-              <div id="coupon-box" class="coupon-box is-hidden">
+              <button type="button" id="toggle-coupon-btn" class="coupon-toggle">${featuredCoupon ? 'Enter another coupon code' : 'Have a coupon code?'}</button>
+              <div id="coupon-box" class="coupon-box ${featuredCoupon ? 'is-hidden' : ''}">
                 <div class="coupon-input-row">
-                  <input id="coupon-code" type="text" placeholder="Enter code" maxlength="24" />
+                  <input id="coupon-code" type="text" placeholder="Enter code (e.g. ${escapeHtml(featuredCoupon ? featuredCoupon.code : 'GATE2027')})" maxlength="24" />
                   <button type="button" id="apply-coupon-btn" class="btn btn-outline btn-sm">Apply</button>
                 </div>
-                <p id="coupon-feedback" class="coupon-feedback" role="status"></p>
               </div>
+              <p id="coupon-feedback" class="coupon-feedback" role="status"></p>
             </div>
             <p id="checkout-error" class="form-error is-hidden" role="alert"></p>
-            <button type="submit" id="buy-now-btn" class="btn btn-dark btn-full">
+            <button type="submit" id="buy-now-btn" class="btn btn-primary btn-full">
               Buy now · <span id="btn-price-text">${formatInr(product.priceInr)}</span>
             </button>
           </form>
@@ -374,7 +476,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
     <section class="more-section">
       <div class="section-head">
         <h2>More from ${escapeHtml(site.brandName)}</h2>
-        <a href="/" class="text-link">View all 4 resources →</a>
+        <a href="/" class="text-link">View all 4 textbooks →</a>
       </div>
       <div class="related-grid">${relatedHtml}</div>
     </section>
@@ -404,7 +506,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
       </div>
       <div class="modal-actions">
         <button type="button" id="demo-cancel-btn" class="btn btn-outline">Cancel</button>
-        <button type="button" id="demo-pay-btn" class="btn btn-dark">Simulate Successful Payment</button>
+        <button type="button" id="demo-pay-btn" class="btn btn-primary">Simulate Successful Payment</button>
       </div>
     </div>
   </div>` : ''}`;
@@ -441,7 +543,7 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
           <strong>${escapeHtml(product.fileName)}</strong>
           <span>${escapeHtml(product.pages)} pages · ${escapeHtml(product.sizeLabel)} · PDF</span>
         </div>
-        <a href="${escapeHtml(downloadUrl)}" class="btn btn-dark">Download PDF (${escapeHtml(product.sizeLabel)})</a>
+        <a href="${escapeHtml(downloadUrl)}" class="btn btn-primary">Download PDF (${escapeHtml(product.sizeLabel)})</a>
       </div>
 
       <dl class="details-list">
@@ -492,7 +594,7 @@ export function renderLibraryPage({ site }) {
           </div>
         </div>
         <p id="lookup-error" class="form-error is-hidden" role="alert"></p>
-        <button type="submit" class="btn btn-dark">Find My Purchases</button>
+        <button type="submit" class="btn btn-primary">Find My Purchases</button>
       </form>
 
       <div id="lookup-results" class="lookup-results"></div>
@@ -583,7 +685,7 @@ export function renderNotFoundPage({ site, message = 'The requested page or reso
       <span class="eyebrow">HTTP 404</span>
       <h1>Page not found</h1>
       <p class="lead-copy">${escapeHtml(message)}</p>
-      <a href="/" class="btn btn-dark">Return to Catalog</a>
+      <a href="/" class="btn btn-primary">Return to Catalog</a>
     </div>
   </div>`;
 
