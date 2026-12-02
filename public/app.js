@@ -188,8 +188,7 @@
       if (finalInr < basePrice) {
         oldPriceEl.classList.remove('is-hidden');
         if (discountBadgeEl) {
-          var pct = Math.round(((basePrice - finalInr) / basePrice) * 100);
-          discountBadgeEl.textContent = pct + '% OFF';
+          discountBadgeEl.textContent = 'Save ' + formatInr(basePrice - finalInr);
           discountBadgeEl.classList.remove('is-hidden');
         }
       } else {
@@ -448,6 +447,125 @@
         showCheckoutError(err.message || 'Unable to start checkout.');
         buyBtn.disabled = false;
       }
+    });
+  }
+
+  // Book Sample Preview Reader Modal
+  var previewModal = document.getElementById('book-preview-modal');
+  if (previewModal) {
+    var previewThumbCards = document.querySelectorAll('.preview-thumb-card');
+    var previewPagesData = [];
+    previewThumbCards.forEach(function (card) {
+      previewPagesData.push({
+        src: card.getAttribute('data-preview-src'),
+        title: card.getAttribute('data-preview-title')
+      });
+    });
+
+    var previewTitleEl = document.getElementById('preview-modal-title');
+    var previewMetaEl = document.getElementById('preview-modal-meta');
+    var previewImgEl = document.getElementById('preview-stage-img');
+    var previewStageEl = document.getElementById('preview-stage');
+    var previewZoomBtn = document.getElementById('preview-zoom-btn');
+    var previewCloseBtn = document.getElementById('preview-close-btn');
+    var previewPrevBtn = document.getElementById('preview-prev-btn');
+    var previewNextBtn = document.getElementById('preview-next-btn');
+    var previewBuyCta = document.getElementById('preview-buy-cta');
+    var previewJumpPills = previewModal.querySelectorAll('[data-preview-jump]');
+    var currentPreviewIdx = 0;
+
+    function showPreviewPage(index) {
+      if (previewPagesData.length === 0) return;
+      var total = previewPagesData.length;
+      currentPreviewIdx = ((index % total) + total) % total;
+      var item = previewPagesData[currentPreviewIdx];
+      if (previewImgEl) {
+        previewImgEl.src = item.src;
+        previewImgEl.alt = item.title + ' — Sample ' + (currentPreviewIdx + 1);
+      }
+      if (previewTitleEl) previewTitleEl.textContent = item.title;
+      if (previewMetaEl) {
+        previewMetaEl.textContent = 'Sample ' + (currentPreviewIdx + 1) + ' of ' + total;
+      }
+      if (previewStageEl) previewStageEl.scrollTop = 0;
+      previewJumpPills.forEach(function (pill) {
+        var idx = Number(pill.getAttribute('data-preview-jump'));
+        pill.classList.toggle('is-active', idx === currentPreviewIdx);
+      });
+    }
+
+    function openPreviewModal(index) {
+      showPreviewPage(Number(index) || 0);
+      previewModal.classList.remove('is-hidden');
+      document.body.classList.add('modal-open');
+    }
+
+    function closePreviewModal() {
+      previewModal.classList.add('is-hidden');
+      document.body.classList.remove('modal-open');
+      if (previewStageEl && previewZoomBtn) {
+        previewStageEl.classList.remove('is-zoomed');
+        previewZoomBtn.textContent = 'Zoom In';
+        previewZoomBtn.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    var triggers = document.querySelectorAll('[data-preview-index]');
+    triggers.forEach(function (el) {
+      el.addEventListener('click', function () {
+        openPreviewModal(el.getAttribute('data-preview-index'));
+      });
+    });
+
+    previewJumpPills.forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        showPreviewPage(Number(pill.getAttribute('data-preview-jump')));
+      });
+    });
+
+    if (previewPrevBtn) {
+      previewPrevBtn.addEventListener('click', function () {
+        showPreviewPage(currentPreviewIdx - 1);
+      });
+    }
+
+    if (previewNextBtn) {
+      previewNextBtn.addEventListener('click', function () {
+        showPreviewPage(currentPreviewIdx + 1);
+      });
+    }
+
+    if (previewZoomBtn && previewStageEl) {
+      previewZoomBtn.addEventListener('click', function () {
+        var zoomed = previewStageEl.classList.toggle('is-zoomed');
+        previewZoomBtn.textContent = zoomed ? 'Fit Page' : 'Zoom In';
+        previewZoomBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+      });
+    }
+
+    if (previewCloseBtn) previewCloseBtn.addEventListener('click', closePreviewModal);
+
+    previewModal.addEventListener('click', function (e) {
+      if (e.target === previewModal) closePreviewModal();
+    });
+
+    if (previewBuyCta) {
+      previewBuyCta.addEventListener('click', function () {
+        closePreviewModal();
+        var checkoutBox = document.getElementById('checkout-widget');
+        if (checkoutBox && typeof checkoutBox.scrollIntoView === 'function') {
+          checkoutBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        var emailField = document.getElementById('buyer-email');
+        if (emailField) setTimeout(function () { emailField.focus(); }, 250);
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (previewModal.classList.contains('is-hidden')) return;
+      if (e.key === 'Escape') closePreviewModal();
+      if (e.key === 'ArrowLeft') showPreviewPage(currentPreviewIdx - 1);
+      if (e.key === 'ArrowRight') showPreviewPage(currentPreviewIdx + 1);
     });
   }
 

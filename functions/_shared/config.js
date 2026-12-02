@@ -74,6 +74,12 @@ export const products = [
     questionCount: '536 Questions',
     modernQuestionCount: '496 Modern Qs (615 Marks)',
     coverImage: '/covers/general-aptitude.jpg',
+    previewPages: [
+      { src: '/previews/general-aptitude/page-1.jpg', pageLabel: 'Page 61', title: 'Quantitative · Mensuration & Geometry (with Diagrams)' },
+      { src: '/previews/general-aptitude/page-2.jpg', pageLabel: 'Page 104', title: 'Verbal · Passage Reading & Basic Grammar' },
+      { src: '/previews/general-aptitude/page-3.jpg', pageLabel: 'Page 138', title: 'Analytical · Verbal & Logical Reasoning' },
+      { src: '/previews/general-aptitude/page-4.jpg', pageLabel: 'Page 163', title: 'Spatial · Paper Folding & Shape Transformation' }
+    ],
     publishedDate: '29 November 2026',
     badges: ['Instant access', 'Razorpay Secure', '174 Pages \u00b7 PDF'],
     summary: 'Complete General Aptitude PYQ bank covering Quantitative, Verbal, Analytical, and Spatial Aptitude in strict topic priority order with shortcuts and official keys.',
@@ -115,6 +121,12 @@ export const products = [
     questionCount: '585 Questions',
     modernQuestionCount: '255 Modern Qs (362 Marks)',
     coverImage: '/covers/engineering-maths.jpg',
+    previewPages: [
+      { src: '/previews/engineering-maths/page-1.jpg', pageLabel: 'Page 32', title: 'Discrete Math · Set Theory, Functions & Relations' },
+      { src: '/previews/engineering-maths/page-2.jpg', pageLabel: 'Page 103', title: 'Probability & Statistics · Distributions' },
+      { src: '/previews/engineering-maths/page-3.jpg', pageLabel: 'Page 130', title: 'Linear Algebra · Matrices & Linear Equations' },
+      { src: '/previews/engineering-maths/page-4.jpg', pageLabel: 'Page 159', title: 'Calculus · Maxima, Minima & Mean Value Theorem' }
+    ],
     publishedDate: '29 November 2026',
     badges: ['Instant access', 'Razorpay Secure', '163 Pages \u00b7 PDF'],
     summary: 'Pure CSE & IT Engineering Mathematics question bank covering Discrete Mathematics, Probability & Statistics, Linear Algebra, and Calculus with core formula toolkits.',
@@ -156,6 +168,12 @@ export const products = [
     questionCount: '2,362 Questions',
     modernQuestionCount: '1,009 Modern Qs (1,496 Marks)',
     coverImage: '/covers/core-cs.jpg',
+    previewPages: [
+      { src: '/previews/core-cs/page-1.jpg', pageLabel: 'Page 239', title: 'Operating Systems · Page Replacement & Virtual Memory' },
+      { src: '/previews/core-cs/page-2.jpg', pageLabel: 'Page 358', title: 'Theory of Computation · Regular & CFLs' },
+      { src: '/previews/core-cs/page-3.jpg', pageLabel: 'Page 533', title: 'Computer Networks · Sockets, UDP & Layering Toolkit' },
+      { src: '/previews/core-cs/page-4.jpg', pageLabel: 'Page 589', title: 'COA · Instruction Pipelining & Hazards' }
+    ],
     publishedDate: '29 November 2026',
     badges: ['Instant access', 'Razorpay Secure', '793 Pages \u00b7 PDF'],
     summary: 'Complete Pure CSE & IT technical question bank across all 9 core Computer Science subjects, sorted in strict topic priority order with formula toolkits and official keys.',

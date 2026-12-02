@@ -46,7 +46,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
   ${extraHead}
 </head>
 <body>
@@ -114,7 +114,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
     </div>
   </footer>
 
-  <script src="/app.js?v=5" defer></script>
+  <script src="/app.js?v=7" defer></script>
 </body>
 </html>`;
 }
@@ -304,6 +304,31 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
   const razorpayEnabled = gatewayMode === 'razorpay';
   const razorpayScript = razorpayEnabled ? '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>' : '';
   const featuredDeal = featuredCoupon ? calculateCouponDiscount(product.priceInr, featuredCoupon) : null;
+  const previewPages = Array.isArray(product.previewPages) ? product.previewPages : [];
+
+  const previewThumbsHtml = previewPages.map((pg, idx) => `
+    <button type="button" class="preview-thumb-card" data-preview-index="${idx}"
+            data-preview-src="${escapeHtml(pg.src)}"
+            data-preview-title="${escapeHtml(pg.title)}"
+            aria-label="Preview Sample ${idx + 1}: ${escapeHtml(pg.title)}">
+      <div class="preview-thumb-paper">
+        <img src="${escapeHtml(pg.src)}" alt="${escapeHtml(product.shortTitle)} — ${escapeHtml(pg.title)}" loading="lazy" />
+      </div>
+      <div class="preview-thumb-caption">
+        <span class="preview-page-badge">Sample ${idx + 1}</span>
+        <strong>${escapeHtml(pg.title)}</strong>
+      </div>
+    </button>`).join('');
+
+  const previewJumpPillsHtml = previewPages.map((pg, idx) => `
+    <button type="button" class="preview-jump-pill ${idx === 0 ? 'is-active' : ''}" data-preview-jump="${idx}">
+      Sample ${idx + 1}
+    </button>`).join('');
+
+  const qrBadgeIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+    <path d="M14 14h3v3h-3z"/><path d="M20 14v3h-3"/><path d="M14 20h7"/>
+  </svg>`;
 
   let modeNoticeHtml = '';
   if (gatewayMode === 'demo') {
@@ -329,9 +354,21 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
       <div class="product-main">
         <div class="product-hero-showcase">
           <div class="cover-frame">
+            ${previewPages.length ? `
+            <button type="button" class="cover-preview-trigger" data-preview-index="0" aria-label="Preview ${previewPages.length} sample pages">
+              <div class="book-frame book-frame-lg">
+                <img src="${escapeHtml(product.coverImage)}" alt="${escapeHtml(product.title)}" class="hero-cover-img" />
+              </div>
+              <span class="cover-peek-note">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+                Click cover to preview ${previewPages.length} pages
+              </span>
+            </button>` : `
             <div class="book-frame book-frame-lg">
               <img src="${escapeHtml(product.coverImage)}" alt="${escapeHtml(product.title)}" class="hero-cover-img" />
-            </div>
+            </div>`}
           </div>
 
           <div class="product-title-block">
@@ -339,8 +376,36 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
             <h1>${escapeHtml(product.title)}</h1>
             <p class="product-hero-summary">${escapeHtml(product.summary)}</p>
             <div class="pill-row">${badgesHtml}</div>
+            ${previewPages.length ? `
+            <div class="hero-action-row">
+              <button type="button" id="open-preview-btn" class="btn btn-preview" data-preview-index="0">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                </svg>
+                <span>Preview Book (${previewPages.length} Sample Pages)</span>
+              </button>
+            </div>` : ''}
           </div>
         </div>
+
+        ${previewPages.length ? `
+        <section class="card content-card preview-showcase-card" aria-labelledby="preview-heading">
+          <div class="preview-section-head">
+            <div>
+              <h2 id="preview-heading">Look Inside — Sample Section Pages</h2>
+              <p class="preview-sub">Complete sample questions with all options &amp; official keys. Tap any page to read.</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" data-preview-index="0">Open Reader →</button>
+          </div>
+          <div class="preview-qr-tip">
+            ${qrBadgeIcon}
+            <span><strong>QR Code = Step-by-Step Solutions:</strong> Every question has a QR code at top-right — scan it to view detailed peer &amp; community solutions and explanations.</span>
+          </div>
+          <div class="preview-thumb-grid">
+            ${previewThumbsHtml}
+          </div>
+        </section>` : ''}
 
         <section class="card content-card">
           <h2>About this PDF</h2>
@@ -365,6 +430,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Instant verified access immediately after payment confirmation</span></li>
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Direct PDF file download to your computer, tablet, or mobile device</span></li>
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Secure INR checkout via Razorpay (UPI, Debit/Credit Card, Netbanking, Wallets)</span></li>
+            ${previewPages.length ? `<li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Scannable QR code on every question</strong> linking directly to step-by-step peer &amp; community solutions</span></li>` : ''}
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Re-download anytime using your registered email and phone in My Purchases</span></li>
           </ul>
         </section>
@@ -481,6 +547,39 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
       <div class="related-grid">${relatedHtml}</div>
     </section>
   </div>
+  ${previewPages.length ? `
+  <div id="book-preview-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+    <div class="preview-modal-dialog">
+      <div class="preview-modal-header">
+        <div class="preview-modal-heading">
+          <span class="modal-tag">BOOK SAMPLE PREVIEW · ${escapeHtml(product.shortTitle)}</span>
+          <h3 id="preview-modal-title">${escapeHtml(previewPages[0].title)}</h3>
+          <span id="preview-modal-meta" class="preview-modal-meta">Sample 1 of ${previewPages.length}</span>
+        </div>
+        <div class="preview-modal-controls">
+          <button type="button" id="preview-zoom-btn" class="btn btn-outline btn-sm" aria-pressed="false">Zoom In</button>
+          <button type="button" id="preview-close-btn" class="modal-close" aria-label="Close preview">&times;</button>
+        </div>
+      </div>
+      <div class="preview-qr-callout">
+        ${qrBadgeIcon}
+        <span><strong>See the QR code on each question?</strong> Scan it with your phone to open full step-by-step peer &amp; community solutions for that question.</span>
+      </div>
+      <div class="preview-stage" id="preview-stage">
+        <img id="preview-stage-img" src="${escapeHtml(previewPages[0].src)}" alt="${escapeHtml(product.shortTitle)} sample page" class="preview-stage-img" />
+      </div>
+      <div class="preview-modal-footer">
+        <div class="preview-nav-group">
+          <button type="button" id="preview-prev-btn" class="btn btn-outline btn-sm">← Prev</button>
+          <div class="preview-jump-row">${previewJumpPillsHtml}</div>
+          <button type="button" id="preview-next-btn" class="btn btn-outline btn-sm">Next →</button>
+        </div>
+        <button type="button" id="preview-buy-cta" class="btn btn-primary btn-sm">
+          Get Full PDF (${escapeHtml(product.pages)} Pages) →
+        </button>
+      </div>
+    </div>
+  </div>` : ''}
   ${gatewayMode === 'demo' ? `
   <div id="demo-checkout-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
     <div class="modal-dialog">

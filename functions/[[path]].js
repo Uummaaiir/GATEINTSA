@@ -27,6 +27,8 @@ import { createOrder, findById, markPaid, findPaidPurchases, createSignedDownloa
 import { randomHex } from './_shared/crypto-utils.js';
 import { createPresignedDownloadUrl, getB2Config } from './_shared/b2-presign.js';
 
+const PREVIEW_BOOKS = ['general-aptitude', 'engineering-maths', 'core-cs'];
+
 const STATIC_MIME_MAP = new Map([
   ['/styles.css', 'text/css; charset=utf-8'],
   ['/app.js', 'application/javascript; charset=utf-8'],
@@ -38,7 +40,10 @@ const STATIC_MIME_MAP = new Map([
   ['/covers/core-cs.svg', 'image/svg+xml'],
   ['/covers/engineering-maths.svg', 'image/svg+xml'],
   ['/covers/general-aptitude.svg', 'image/svg+xml'],
-  ['/covers/priority-tables.svg', 'image/svg+xml']
+  ['/covers/priority-tables.svg', 'image/svg+xml'],
+  ...PREVIEW_BOOKS.flatMap(book =>
+    [1, 2, 3, 4].map(n => [`/previews/${book}/page-${n}.jpg`, 'image/jpeg'])
+  )
 ]);
 
 function isValidEmail(email) {
