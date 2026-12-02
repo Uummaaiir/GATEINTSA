@@ -2,12 +2,12 @@
   "name": "gate-insta",
   "version": "2.0.0",
   "private": true,
-  "description": "GATE INSTA — GATE CSE 2027 Digital PDF Store (Cloudflare Pages + Backblaze B2)",
+  "description": "Gate Saviour — GATE CSE 2027 Digital PDF Store (Cloudflare Pages + Backblaze B2)",
   "scripts": {
     "dev": "npx wrangler pages dev public --kv ORDERS_KV --compatibility-date 2024-01-01",
     "deploy": "npx wrangler pages deploy public --project-name gateintsa"
   },
   "keywords": ["gate", "cse", "2027", "pdf", "razorpay"],
-  "author": "GATE INSTA Academic Press",
+  "author": "Gate Saviour Academic Press",
   "license": "UNLICENSED"
 }

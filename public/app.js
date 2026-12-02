@@ -386,7 +386,7 @@
             key: order.keyId,
             amount: order.amountPaise,
             currency: order.currency,
-            name: 'GATE INSTA',
+            name: 'Gate Saviour',
             description: order.productTitle,
             order_id: order.razorpayOrderId,
             prefill: {

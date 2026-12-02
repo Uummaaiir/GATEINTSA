@@ -114,7 +114,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
     </div>
   </footer>
 
-  <script src="/app.js?v=4" defer></script>
+  <script src="/app.js?v=5" defer></script>
 </body>
 </html>`;
 }

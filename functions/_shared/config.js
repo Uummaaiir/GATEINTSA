@@ -4,9 +4,9 @@
  */
 
 export const site = {
-  brandName: 'GATE INSTA',
-  storeTitle: 'GATE INSTA — GATE CSE 2027 Digital Resource Store',
-  sellerName: 'GATE INSTA Academic Press',
+  brandName: 'Gate Saviour',
+  storeTitle: 'Gate Saviour — GATE CSE 2027 Digital Resource Store',
+  sellerName: 'Gate Saviour Academic Press',
   storeSubtitle: 'IIT Madras GATE 2027 Syllabus-Aligned PYQ Masterbooks & Priority Reference PDFs',
   currency: 'INR',
   currencySymbol: '₹',

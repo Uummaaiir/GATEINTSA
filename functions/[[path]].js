@@ -1,5 +1,5 @@
 /**
- * Cloudflare Pages catch-all function for GATE INSTA.
+ * Cloudflare Pages catch-all function for Gate Saviour.
  * Handles dynamic routes and falls back cleanly for static assets in public/
  * even if Cloudflare Pages Build Output Directory is set to repo root instead of `public`.
  *

@@ -1,4 +1,4 @@
-# GATE INSTA — GATE CSE 2027 Digital Resource Store
+# Gate Saviour — GATE CSE 2027 Digital Resource Store
 
 Professional PDF storefront deployed on **Cloudflare Pages** with **Backblaze B2** file storage and **Razorpay INR** payments.
 
