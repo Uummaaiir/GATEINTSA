@@ -10,7 +10,7 @@ export const site = {
   storeSubtitle: 'IIT Madras GATE 2027 Syllabus-Aligned PYQ Masterbooks & Priority Reference PDFs',
   currency: 'INR',
   currencySymbol: '₹',
-  maxPriceInr: 99,
+  maxPriceInr: 236,
   supportEmail: 'gateinstasupport@gmail.com',
   publishedDate: '29 November 2026',
   language: 'English',
@@ -205,6 +205,59 @@ export const products = [
       ['Digital Logic', '96', '136', '279', '9.1%'],
       ['Compiler Design', '86', '127', '234', '8.5%']
     ]
+  },
+  {
+    id: 'complete-masterbook',
+    slug: 'gate-cse-2027-complete-master-book',
+    fileName: 'GATE CSE 2027 \u2014 All 4 PDFs Bundle',
+    b2ObjectKey: null,
+    isBundle: true,
+    bundleProductIds: [
+      'priority-tables-blueprint',
+      'general-aptitude-masterbook',
+      'engineering-maths-masterbook',
+      'core-cs-masterbook'
+    ],
+    title: 'GATE CSE 2027 \u2013 The Complete Master Book (Combined Volumes 1\u20134)',
+    shortTitle: 'The Complete Master Book (All 4 PDFs)',
+    category: 'Combined Edition \u00b7 Volumes 1\u20134',
+    priceInr: 2,
+    pages: 1138,
+    sizeLabel: '103.7 MB (4 PDFs)',
+    yearRange: '1987\u20132026',
+    questionCount: '3,500+ Qs & Matrix',
+    modernQuestionCount: '1,760+ Modern Qs',
+    coverImage: '/covers/complete-masterbook.jpg',
+    previewPages: [
+      { src: '/previews/general-aptitude/page-2.jpg', pageLabel: 'Page 104', title: 'General Aptitude \u00b7 Verbal & Grammar PYQs' },
+      { src: '/previews/engineering-maths/page-2.jpg', pageLabel: 'Page 103', title: 'Engineering Maths \u00b7 Probability Distributions' },
+      { src: '/previews/core-cs/page-1.jpg', pageLabel: 'Page 239', title: 'Core CS \u00b7 OS Page Replacement & Virtual Memory' },
+      { src: '/previews/core-cs/page-3.jpg', pageLabel: 'Page 533', title: 'Core CS \u00b7 Computer Networks & Layering Toolkit' }
+    ],
+    publishedDate: '29 November 2026',
+    badges: ['All 4 PDFs Included', 'Instant access', 'Razorpay Secure', '1,138 Pages'],
+    summary: 'All-in-one GATE CSE 2027 study pack combining all 4 PDFs in sequence: Topic Priority Matrix, General Aptitude, Engineering Mathematics, and Core Computer Science.',
+    lead: 'Designed for aspirants who want the entire GATE CSE 2027 library in a single checkout. Immediately after payment, unlock instant download links for all 4 PDF files in your receipt and My Purchases.',
+    howBuilt: [
+      'Includes all four individual GATE CSE 2027 volumes in sequence without having to buy each book separately.',
+      'Combines the official IIT Madras GATE 2027 CS & GA syllabus and weightage priority matrices with 3,480+ sorted PYQs.',
+      'Every PYQ across General Aptitude, Engineering Mathematics, and Core CS includes official answer keys and scannable QR codes for step-by-step solutions.',
+      'Unlocks individual direct download links for all 4 PDFs immediately after payment and anytime via My Purchases.'
+    ],
+    whatsInside: [
+      '1. Topic Weightage & Priority Matrix (8 pages \u00b7 287 KB) \u2014 Official Syllabus & Priority Matrices',
+      '2. General Aptitude Master PYQ Reference (174 pages \u00b7 16.3 MB) \u2014 536 Questions (2010\u20132026)',
+      '3. Engineering Mathematics Master PYQ Reference (163 pages \u00b7 12.8 MB) \u2014 585 Questions (1987\u20132026)',
+      '4. Core Computer Science Master PYQ Reference (793 pages \u00b7 74.3 MB) \u2014 2,362 Questions across all 9 Core Subjects'
+    ],
+    tableHeading: 'All 4 PDFs Included in Sequence',
+    tableHeaders: ['Volume', 'Pages', 'Size', 'Questions / Scope', 'Price'],
+    tableRows: [
+      ['1. Topic Weightage & Priority Matrix', '8', '287 KB', '3,508 Qs Analyzed', '\u20b919'],
+      ['2. General Aptitude Master PYQ Reference', '174', '16.3 MB', '536 Questions', '\u20b959'],
+      ['3. Engineering Mathematics Master PYQ Reference', '163', '12.8 MB', '585 Questions', '\u20b969'],
+      ['4. Core Computer Science Master PYQ Reference', '793', '74.3 MB', '2,362 Questions', '\u20b989']
+    ]
   }
 ].sort((a, b) => a.priceInr - b.priceInr);
 
@@ -300,4 +353,35 @@ export function findProductBySlug(slug) {
  */
 export function findProductById(id) {
   return products.find(p => p.id === id);
+}
+
+/**
+ * Resolves all individual downloadable PDF product records for a product or bundle.
+ * Preserves the exact sequence defined in bundleProductIds.
+ * @param {object|undefined} product
+ * @returns {object[]}
+ */
+export function resolveDownloadableProducts(product) {
+  if (!product) return [];
+  if (Array.isArray(product.bundleProductIds) && product.bundleProductIds.length > 0) {
+    return product.bundleProductIds
+      .map(id => findProductById(id))
+      .filter(p => Boolean(p && p.b2ObjectKey));
+  }
+  return product.b2ObjectKey ? [product] : [];
+}
+
+/**
+ * Checks whether a paid order grants download access to the requested product PDF.
+ * @param {object|null} order
+ * @param {object|undefined} requestedProduct
+ * @returns {boolean}
+ */
+export function isOrderEntitledToProduct(order, requestedProduct) {
+  if (!order || order.status !== 'paid' || !requestedProduct || !requestedProduct.b2ObjectKey) {
+    return false;
+  }
+  if (order.productId === requestedProduct.id) return true;
+  const orderedProduct = findProductById(order.productId);
+  return resolveDownloadableProducts(orderedProduct).some(p => p.id === requestedProduct.id);
 }

@@ -2,7 +2,7 @@
  * HTML template rendering for Cloudflare Pages Functions.
  */
 
-import { calculateCouponDiscount } from './config.js';
+import { calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -46,7 +46,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
   ${extraHead}
 </head>
 <body>
@@ -114,14 +114,15 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
     </div>
   </footer>
 
-  <script src="/app.js?v=7" defer></script>
+  <script src="/app.js?v=8" defer></script>
 </body>
 </html>`;
 }
 
 export function renderHomePage({ site, products, gatewayMode, featuredCoupon = null }) {
   const sortedProducts = [...products].sort((a, b) => a.priceInr - b.priceInr);
-  const totalPages = sortedProducts.reduce((sum, p) => sum + Number(p.pages || 0), 0);
+  const singleBooks = sortedProducts.filter(p => !p.isBundle);
+  const totalPages = (singleBooks.length ? singleBooks : sortedProducts).reduce((sum, p) => sum + Number(p.pages || 0), 0);
   const minPrice = Math.min(...sortedProducts.map(p => p.priceInr));
   const maxPrice = Math.max(...sortedProducts.map(p => p.priceInr));
   const minDeal = featuredCoupon ? calculateCouponDiscount(minPrice, featuredCoupon) : null;
@@ -131,6 +132,55 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
     const buyHref = featuredCoupon
       ? `/p/${escapeHtml(p.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
       : `/p/${escapeHtml(p.slug)}`;
+    const bundleItems = p.isBundle ? resolveDownloadableProducts(p) : [];
+
+    const priceFooterHtml = deal ? `
+      <div class="price-block">
+        <div class="price-main-row">
+          <span class="price-value">${formatInr(deal.finalInr)}</span>
+          <span class="price-mrp">${formatInr(p.priceInr)}</span>
+          <span class="price-off-tag">${deal.discountPercent}% OFF</span>
+        </div>
+        <div class="coupon-hint-line">
+          Code <code>${escapeHtml(featuredCoupon.code)}</code> · ${p.isBundle ? 'All 4 PDFs' : 'Instant PDF'}
+        </div>
+      </div>
+      <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">${p.isBundle ? `Buy Complete Bundle · ${formatInr(deal.finalInr)} →` : `Buy Now · ${formatInr(deal.finalInr)} →`}</a>` : `
+      <div class="price-block">
+        <div class="price-main-row">
+          <span class="price-value">${formatInr(p.priceInr)}</span>
+          <span class="price-note">${p.isBundle ? 'One-time · All 4 PDFs' : 'One-time · PDF'}</span>
+        </div>
+      </div>
+      <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">${p.isBundle ? `Buy Complete Bundle · ${formatInr(p.priceInr)} →` : `Buy Now · ${formatInr(p.priceInr)} →`}</a>`;
+
+    if (p.isBundle) {
+      const includedPillsHtml = bundleItems.map((sub, sIdx) =>
+        `<span class="bundle-include-pill">${sIdx + 1}. ${escapeHtml(sub.shortTitle)}</span>`
+      ).join('');
+      return `
+    <article class="catalog-card catalog-card-bundle">
+      <a href="${buyHref}" class="catalog-cover-link" aria-label="Open ${escapeHtml(p.shortTitle)}">
+        <div class="book-frame">
+          <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="catalog-cover" loading="lazy" />
+        </div>
+      </a>
+      <div class="catalog-body">
+        <div class="bundle-meta-top">
+          <span class="category-tag">${escapeHtml(p.category)}</span>
+          <span class="book-meta-line">${escapeHtml(p.pages)} Pages · ${escapeHtml(p.questionCount)} · ${escapeHtml(p.sizeLabel)}</span>
+        </div>
+        <h2 class="catalog-title">
+          <a href="${buyHref}">${escapeHtml(p.title)}</a>
+        </h2>
+        <p class="bundle-summary">${escapeHtml(p.summary)}</p>
+        ${includedPillsHtml ? `<div class="bundle-includes-list">${includedPillsHtml}</div>` : ''}
+        <div class="catalog-footer">
+          ${priceFooterHtml}
+        </div>
+      </div>
+    </article>`;
+    }
 
     return `
     <article class="catalog-card">
@@ -145,25 +195,7 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
         </h2>
         <p class="book-meta-line">${escapeHtml(p.pages)} Pages · ${escapeHtml(p.questionCount)} · ${escapeHtml(p.sizeLabel)}</p>
         <div class="catalog-footer">
-          ${deal ? `
-          <div class="price-block">
-            <div class="price-main-row">
-              <span class="price-value">${formatInr(deal.finalInr)}</span>
-              <span class="price-mrp">${formatInr(p.priceInr)}</span>
-              <span class="price-off-tag">${deal.discountPercent}% OFF</span>
-            </div>
-            <div class="coupon-hint-line">
-              Code <code>${escapeHtml(featuredCoupon.code)}</code> · Instant PDF
-            </div>
-          </div>
-          <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">Buy Now · ${formatInr(deal.finalInr)} →</a>` : `
-          <div class="price-block">
-            <div class="price-main-row">
-              <span class="price-value">${formatInr(p.priceInr)}</span>
-              <span class="price-note">One-time · PDF</span>
-            </div>
-          </div>
-          <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">Buy Now · ${formatInr(p.priceInr)} →</a>`}
+          ${priceFooterHtml}
         </div>
       </div>
     </article>`;
@@ -211,7 +243,7 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
           <p class="store-lead">${escapeHtml(site.storeSubtitle)}. Arranged by exam weightage &amp; priority order for instant download.</p>
         </div>
         <dl class="store-stats" aria-label="Catalog summary">
-          <div class="stat-box"><dt>Volumes</dt><dd>${sortedProducts.length} PDFs</dd></div>
+          <div class="stat-box"><dt>Catalog</dt><dd>${singleBooks.length} PDFs + Bundle</dd></div>
           <div class="stat-box"><dt>Total Pages</dt><dd>${totalPages.toLocaleString('en-IN')}</dd></div>
           <div class="stat-box"><dt>Starts At</dt><dd>${minDeal ? `${formatInr(minDeal.finalInr)} w/ ${escapeHtml(featuredCoupon.code)}` : `${formatInr(minPrice)} – ${formatInr(maxPrice)}`}</dd></div>
           <div class="stat-box"><dt>Delivery</dt><dd>Instant PDF</dd></div>
@@ -240,7 +272,7 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
       <div class="card">
         <div class="card-head">
           <h2>Volume Specifications &amp; Pricing Comparison</h2>
-          <p>All four downloadable PDF textbooks ordered from lowest to highest price.</p>
+          <p>All ${sortedProducts.length} downloadable editions ordered from lowest to highest price.</p>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -305,6 +337,16 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
   const razorpayScript = razorpayEnabled ? '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>' : '';
   const featuredDeal = featuredCoupon ? calculateCouponDiscount(product.priceInr, featuredCoupon) : null;
   const previewPages = Array.isArray(product.previewPages) ? product.previewPages : [];
+  const includedFiles = resolveDownloadableProducts(product);
+  const includedFilesHtml = includedFiles.map((file, idx) => `
+    <div class="file-row">
+      <div class="file-icon" aria-hidden="true">${includedFiles.length > 1 ? `#${idx + 1}` : 'PDF'}</div>
+      <div class="file-info">
+        <strong>${escapeHtml(file.shortTitle)}</strong>
+        <span>${escapeHtml(file.fileName)} · ${escapeHtml(file.pages)} pages</span>
+      </div>
+      <span class="file-size-badge">${escapeHtml(file.sizeLabel)}</span>
+    </div>`).join('');
 
   const previewThumbsHtml = previewPages.map((pg, idx) => `
     <button type="button" class="preview-thumb-card" data-preview-index="${idx}"
@@ -436,21 +478,16 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
         </section>
 
         <section class="card content-card">
-          <h2>Included file</h2>
-          <div class="file-row">
-            <div class="file-icon" aria-hidden="true">PDF</div>
-            <div class="file-info">
-              <strong>${escapeHtml(product.shortTitle)}</strong>
-              <span>${escapeHtml(product.fileName)} · ${escapeHtml(product.pages)} pages</span>
-            </div>
-            <span class="file-size-badge">${escapeHtml(product.sizeLabel)}</span>
+          <h2>${includedFiles.length > 1 ? `Included files (${includedFiles.length} PDFs)` : 'Included file'}</h2>
+          <div class="file-list">
+            ${includedFilesHtml}
           </div>
         </section>
 
         <section class="card content-card">
           <h2>Details</h2>
           <dl class="details-list">
-            <div class="detail-item"><dt>Format</dt><dd>1 PDF (${escapeHtml(product.pages)} pages)</dd></div>
+            <div class="detail-item"><dt>Format</dt><dd>${includedFiles.length > 1 ? `${includedFiles.length} PDFs` : '1 PDF'} (${escapeHtml(product.pages)} pages)</dd></div>
             <div class="detail-item"><dt>Language</dt><dd>${escapeHtml(site.language)}</dd></div>
             <div class="detail-item"><dt>Size</dt><dd>${escapeHtml(product.sizeLabel)}</dd></div>
             <div class="detail-item"><dt>Coverage</dt><dd>${escapeHtml(product.yearRange)} · ${escapeHtml(product.questionCount)}</dd></div>
@@ -542,7 +579,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
     <section class="more-section">
       <div class="section-head">
         <h2>More from ${escapeHtml(site.brandName)}</h2>
-        <a href="/" class="text-link">View all 4 textbooks →</a>
+        <a href="/" class="text-link">View all ${related.length + 1} editions →</a>
       </div>
       <div class="related-grid">${relatedHtml}</div>
     </section>
@@ -575,7 +612,7 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
           <button type="button" id="preview-next-btn" class="btn btn-outline btn-sm">Next →</button>
         </div>
         <button type="button" id="preview-buy-cta" class="btn btn-primary btn-sm">
-          Get Full PDF (${escapeHtml(product.pages)} Pages) →
+          ${product.isBundle ? `Get All 4 PDFs (${escapeHtml(product.pages)} Pages)` : `Get Full PDF (${escapeHtml(product.pages)} Pages)`} →
         </button>
       </div>
     </div>
@@ -618,10 +655,28 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
   });
 }
 
-export function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
+export function renderOrderReceiptPage({ site, order, product, downloadUrl, downloadItems = [] }) {
   const paidDate = order.paidAt
     ? new Date(order.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
     : 'Confirmed';
+  const filesToDownload = Array.isArray(downloadItems) && downloadItems.length > 0
+    ? downloadItems
+    : [{
+        shortTitle: product.shortTitle,
+        fileName: product.fileName,
+        pages: product.pages,
+        sizeLabel: product.sizeLabel,
+        downloadUrl
+      }];
+  const isMulti = filesToDownload.length > 1;
+  const downloadBoxesHtml = filesToDownload.map((item, idx) => `
+      <div class="download-box">
+        <div class="file-info">
+          <strong>${isMulti ? `${idx + 1}. ` : ''}${escapeHtml(item.shortTitle || item.fileName)}</strong>
+          <span>${escapeHtml(item.fileName)} · ${escapeHtml(item.pages)} pages · ${escapeHtml(item.sizeLabel)} · PDF</span>
+        </div>
+        <a href="${escapeHtml(item.downloadUrl)}" class="btn btn-primary">Download PDF (${escapeHtml(item.sizeLabel)})</a>
+      </div>`).join('');
 
   const bodyHtml = `
   <div class="container narrow-wrap">
@@ -629,20 +684,17 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
          data-order-id="${escapeHtml(order.id)}"
          data-product-title="${escapeHtml(product.title)}"
          data-amount-inr="${escapeHtml(order.amountInr)}"
-         data-download-url="${escapeHtml(downloadUrl)}">
+         data-download-url="${escapeHtml(filesToDownload[0]?.downloadUrl || downloadUrl)}"
+         data-downloads="${escapeHtml(JSON.stringify(filesToDownload))}">
       <div class="receipt-status-bar">
         <span class="status-badge">Payment Verified</span>
         <span class="receipt-id">Order ${escapeHtml(order.id)}</span>
       </div>
-      <h1>Your PDF is ready to download</h1>
-      <p class="lead-copy">Thank you for purchasing <strong>${escapeHtml(product.title)}</strong>. Save the PDF file to your device below, or access it later anytime from <a href="/library" class="text-link">My Purchases</a>.</p>
+      <h1>${isMulti ? `Your ${filesToDownload.length} PDFs are ready to download` : 'Your PDF is ready to download'}</h1>
+      <p class="lead-copy">Thank you for purchasing <strong>${escapeHtml(product.title)}</strong>. Save ${isMulti ? 'all PDF files' : 'the PDF file'} to your device below, or access ${isMulti ? 'them' : 'it'} later anytime from <a href="/library" class="text-link">My Purchases</a>.</p>
 
-      <div class="download-box">
-        <div class="file-info">
-          <strong>${escapeHtml(product.fileName)}</strong>
-          <span>${escapeHtml(product.pages)} pages · ${escapeHtml(product.sizeLabel)} · PDF</span>
-        </div>
-        <a href="${escapeHtml(downloadUrl)}" class="btn btn-primary">Download PDF (${escapeHtml(product.sizeLabel)})</a>
+      <div class="download-list">
+        ${downloadBoxesHtml}
       </div>
 
       <dl class="details-list">
@@ -657,7 +709,7 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl }) {
 
       <div class="receipt-actions">
         <a href="/library" class="btn btn-outline">Open My Purchases</a>
-        <a href="/" class="text-link">Browse all 4 PDFs →</a>
+        <a href="/" class="text-link">Browse all editions →</a>
       </div>
     </div>
   </div>`;

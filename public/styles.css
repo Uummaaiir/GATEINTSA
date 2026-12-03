@@ -1413,7 +1413,7 @@ h1, h2, h3 {
 
 .related-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -1731,7 +1731,8 @@ h1, h2, h3 {
 
 /* Responsive Breakpoints */
 @media (max-width: 1080px) {
-  .catalog-grid {
+  .catalog-grid,
+  .related-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
@@ -2257,5 +2258,162 @@ body.modal-open {
 
   #preview-buy-cta {
     width: 100%;
+  }
+}
+
+/* Complete Master Book (Combined 4-Volume Bundle) */
+.catalog-card-bundle {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  border-color: var(--promo-border);
+}
+
+.catalog-card-bundle .catalog-cover-link {
+  border-bottom: 0;
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.catalog-card-bundle .book-frame {
+  max-width: 200px;
+  margin: 0 auto;
+}
+
+.catalog-card-bundle .catalog-body {
+  padding: 22px 24px;
+}
+
+.bundle-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.bundle-meta-top .book-meta-line {
+  margin: 0;
+}
+
+.catalog-card-bundle .catalog-title {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+
+.bundle-summary {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text-body);
+  max-width: 68ch;
+}
+
+.bundle-includes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.bundle-include-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.catalog-card-bundle .catalog-footer {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.catalog-card-bundle .catalog-buy-btn {
+  width: auto;
+  min-width: 240px;
+  padding: 12px 20px;
+}
+
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.download-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.download-list .download-box {
+  margin: 0;
+}
+
+.purchase-result-row.is-bundle {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.purchase-bundle-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.purchase-bundle-links .btn {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.3;
+  padding: 9px 12px;
+}
+
+@media (max-width: 680px) {
+  .catalog-card-bundle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-card-bundle .catalog-cover-link {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+    padding: 16px 24px;
+  }
+
+  .catalog-card-bundle .book-frame {
+    max-width: 280px;
+  }
+
+  .catalog-card-bundle .catalog-body {
+    padding: 15px 16px 16px;
+  }
+
+  .catalog-card-bundle .catalog-title {
+    font-size: 16.5px;
+  }
+
+  .catalog-card-bundle .catalog-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .catalog-card-bundle .catalog-buy-btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .purchase-bundle-links {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

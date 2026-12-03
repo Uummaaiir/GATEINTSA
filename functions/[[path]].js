@@ -19,7 +19,11 @@
  *   B2_ENDPOINT             - Backblaze B2 S3 endpoint
  */
 
-import { site, products, coupons, getFeaturedCoupon, calculateCouponDiscount, resolveGatewayMode, resolveRazorpayCredentials, findProductBySlug, findProductById } from './_shared/config.js';
+import {
+  site, products, coupons, getFeaturedCoupon, calculateCouponDiscount,
+  resolveGatewayMode, resolveRazorpayCredentials, findProductBySlug, findProductById,
+  resolveDownloadableProducts, isOrderEntitledToProduct
+} from './_shared/config.js';
 import { getSecurityHeaders, htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
 import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage } from './_shared/templates.js';
 import { createRazorpayOrder, verifyRazorpaySignature, verifyRazorpayWebhookSignature } from './_shared/razorpay.js';
@@ -37,6 +41,7 @@ const STATIC_MIME_MAP = new Map([
   ['/covers/engineering-maths.jpg', 'image/jpeg'],
   ['/covers/general-aptitude.jpg', 'image/jpeg'],
   ['/covers/priority-tables.jpg', 'image/jpeg'],
+  ['/covers/complete-masterbook.jpg', 'image/jpeg'],
   ['/covers/core-cs.svg', 'image/svg+xml'],
   ['/covers/engineering-maths.svg', 'image/svg+xml'],
   ['/covers/general-aptitude.svg', 'image/svg+xml'],
@@ -75,6 +80,24 @@ async function buildSignedUrls(signingSecret, orderId, productSlug) {
     receiptUrl: `/order/${encodeURIComponent(orderId)}?${qs}`,
     downloadUrl: `/api/download/${encodeURIComponent(orderId)}/${encodeURIComponent(productSlug)}?${qs}`
   };
+}
+
+async function buildDownloadEntries(signingSecret, orderId, product) {
+  const downloadable = resolveDownloadableProducts(product);
+  const items = [];
+  for (const item of downloadable) {
+    const { downloadUrl } = await buildSignedUrls(signingSecret, orderId, item.slug);
+    items.push({
+      id: item.id,
+      slug: item.slug,
+      shortTitle: item.shortTitle,
+      fileName: item.fileName,
+      pages: item.pages,
+      sizeLabel: item.sizeLabel,
+      downloadUrl
+    });
+  }
+  return items;
 }
 
 /**
@@ -181,8 +204,12 @@ export async function onRequest(context) {
           site, message: 'Access token invalid or expired. Please generate a fresh link from My Purchases.'
         }), 403);
       }
-      const { downloadUrl } = await buildSignedUrls(signingSecret, order.id, product.slug);
-      return htmlResponse(renderOrderReceiptPage({ site, order, product, downloadUrl }));
+      const downloadItems = await buildDownloadEntries(signingSecret, order.id, product);
+      return htmlResponse(renderOrderReceiptPage({
+        site, order, product,
+        downloadUrl: downloadItems[0]?.downloadUrl || '',
+        downloadItems
+      }));
     }
 
     const policyRoutes = { '/terms': 'terms', '/privacy': 'privacy', '/refund-policy': 'refund', '/contact': 'contact' };
@@ -425,13 +452,16 @@ export async function onRequest(context) {
       for (const ord of matches) {
         const product = findProductById(ord.productId);
         if (!product) continue;
-        const { receiptUrl, downloadUrl } = await buildSignedUrls(signingSecret, ord.id, product.slug);
+        const { receiptUrl } = await buildSignedUrls(signingSecret, ord.id, product.slug);
+        const downloadItems = await buildDownloadEntries(signingSecret, ord.id, product);
         purchases.push({
           orderId: ord.id, paymentId: ord.paymentId,
           productTitle: product.title, fileName: product.fileName,
           pages: product.pages, sizeLabel: product.sizeLabel,
           amountInr: ord.amountInr, paidAt: ord.paidAt,
-          receiptUrl, downloadUrl
+          receiptUrl,
+          downloadUrl: downloadItems[0]?.downloadUrl || '',
+          downloads: downloadItems
         });
       }
 
@@ -452,7 +482,7 @@ export async function onRequest(context) {
       const order = await findById(kv, orderId);
       const product = findProductBySlug(slug);
 
-      if (!order || !product || order.productId !== product.id || order.status !== 'paid') {
+      if (!isOrderEntitledToProduct(order, product)) {
         return jsonResponse({ error: 'Paid purchase verification required to download this PDF.' }, 403);
       }
       if (!(await verifyDownloadToken(signingSecret, order.id, product.slug, token, exp))) {

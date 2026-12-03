@@ -95,7 +95,8 @@
 
   function buildPurchaseRow(item) {
     var row = document.createElement('div');
-    row.className = 'purchase-result-row';
+    var downloads = Array.isArray(item.downloads) && item.downloads.length > 0 ? item.downloads : null;
+    row.className = downloads && downloads.length > 1 ? 'purchase-result-row is-bundle' : 'purchase-result-row';
 
     var info = document.createElement('div');
     var titleEl = document.createElement('strong');
@@ -111,11 +112,22 @@
     info.appendChild(meta);
 
     var actions = document.createElement('div');
-    var dlLink = document.createElement('a');
-    dlLink.className = 'btn btn-primary btn-sm';
-    dlLink.href = item.downloadUrl;
-    dlLink.textContent = 'Download PDF';
-    actions.appendChild(dlLink);
+    if (downloads && downloads.length > 1) {
+      actions.className = 'purchase-bundle-links';
+      downloads.forEach(function (dl, idx) {
+        var dlLink = document.createElement('a');
+        dlLink.className = 'btn btn-primary btn-sm';
+        dlLink.href = dl.downloadUrl;
+        dlLink.textContent = (idx + 1) + '. ' + (dl.shortTitle || dl.fileName) + (dl.sizeLabel ? ' (' + dl.sizeLabel + ')' : '');
+        actions.appendChild(dlLink);
+      });
+    } else {
+      var dlLink = document.createElement('a');
+      dlLink.className = 'btn btn-primary btn-sm';
+      dlLink.href = (downloads && downloads[0] && downloads[0].downloadUrl) || item.downloadUrl;
+      dlLink.textContent = 'Download PDF';
+      actions.appendChild(dlLink);
+    }
 
     row.appendChild(info);
     row.appendChild(actions);
@@ -125,11 +137,17 @@
   // Save verified purchase on Receipt Page
   var receiptCard = document.querySelector('[data-save-purchase="true"]');
   if (receiptCard) {
+    var parsedDownloads = null;
+    try {
+      var rawDl = receiptCard.getAttribute('data-downloads');
+      if (rawDl) parsedDownloads = JSON.parse(rawDl);
+    } catch (e) {}
     savePurchaseRecord({
       orderId: receiptCard.getAttribute('data-order-id'),
       productTitle: receiptCard.getAttribute('data-product-title'),
       amountInr: Number(receiptCard.getAttribute('data-amount-inr')),
       downloadUrl: receiptCard.getAttribute('data-download-url'),
+      downloads: Array.isArray(parsedDownloads) ? parsedDownloads : null,
       savedAt: new Date().toISOString()
     });
   }
