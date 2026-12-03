@@ -221,7 +221,7 @@ export const products = [
     title: 'GATE CSE 2027 \u2013 The Complete Master Book (Combined Volumes 1\u20134)',
     shortTitle: 'The Complete Master Book (All 4 PDFs)',
     category: 'Combined Edition \u00b7 Volumes 1\u20134',
-    priceInr: 199,
+    priceInr: 198,
     pages: 1138,
     sizeLabel: '103.7 MB (4 PDFs)',
     yearRange: '1987\u20132026',
