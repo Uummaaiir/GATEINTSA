@@ -212,6 +212,9 @@ export const products = [
     fileName: 'GATE CSE 2027 \u2014 All 4 PDFs Bundle',
     b2ObjectKey: null,
     isBundle: true,
+    bonusDriveAccess: true,
+    bonusDriveFolderId: '1g7Tzcx9FejF4wJIy4joYOFkRNDyQR6M1',
+    bonusDriveUrl: 'https://drive.google.com/drive/folders/1g7Tzcx9FejF4wJIy4joYOFkRNDyQR6M1?usp=drive_link',
     bundleProductIds: [
       'priority-tables-blueprint',
       'general-aptitude-masterbook',

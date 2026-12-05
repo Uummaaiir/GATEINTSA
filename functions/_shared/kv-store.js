@@ -52,6 +52,18 @@ export async function createOrder(kv, orderData) {
   return orderData;
 }
 
+async function addOrderToUserIndex(kv, emailRaw, orderId) {
+  const email = String(emailRaw || '').trim().toLowerCase();
+  if (!kv || !email || !orderId) return;
+  const indexKey = `user_orders:${email}`;
+  const existing = await kv.get(indexKey, 'json');
+  const ids = Array.isArray(existing) ? existing : [];
+  if (!ids.includes(orderId)) {
+    ids.push(orderId);
+    await kv.put(indexKey, JSON.stringify(ids));
+  }
+}
+
 /**
  * Finds an order by its local ID or Razorpay order ID.
  * @param {KVNamespace} kv
@@ -97,6 +109,33 @@ export async function markPaid(kv, orderId, paymentInfo) {
   };
 
   await kv.put(`order:${order.id}`, JSON.stringify(updated));
+  await addOrderToUserIndex(kv, updated.buyerEmail, updated.id);
+  if (updated.accountEmail && updated.accountEmail !== updated.buyerEmail) {
+    await addOrderToUserIndex(kv, updated.accountEmail, updated.id);
+  }
+  return updated;
+}
+
+/**
+ * Persists bonus Google Drive share metadata on a paid order.
+ * @param {KVNamespace} kv
+ * @param {string} orderId
+ * @param {object} driveAccess
+ * @returns {Promise<object|null>}
+ */
+export async function setOrderDriveAccess(kv, orderId, driveAccess) {
+  const order = await findById(kv, orderId);
+  if (!order) return null;
+
+  const updated = {
+    ...order,
+    driveAccess
+  };
+  await kv.put(`order:${order.id}`, JSON.stringify(updated));
+  await addOrderToUserIndex(kv, updated.buyerEmail, updated.id);
+  if (updated.accountEmail && updated.accountEmail !== updated.buyerEmail) {
+    await addOrderToUserIndex(kv, updated.accountEmail, updated.id);
+  }
   return updated;
 }
 
@@ -133,6 +172,57 @@ export async function findPaidPurchases(kv, query, productsCatalog) {
     const order = await kv.get(`order:${id}`, 'json');
     if (order && order.status === 'paid') {
       results.push(order);
+    }
+  }
+
+  return results.sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
+}
+
+/**
+ * Finds all paid orders linked to a verified Google account email across all devices.
+ * Checks both direct account index (`user_orders:{email}`) and prior `lookup:{email}:*` records.
+ * @param {KVNamespace} kv
+ * @param {string} verifiedEmail
+ * @returns {Promise<object[]>}
+ */
+export async function findPaidPurchasesByAccountEmail(kv, verifiedEmail) {
+  const email = String(verifiedEmail || '').trim().toLowerCase();
+  if (!kv || !email) return [];
+
+  const candidateIds = new Set();
+  const indexedIds = await kv.get(`user_orders:${email}`, 'json');
+  if (Array.isArray(indexedIds)) {
+    for (const id of indexedIds) {
+      if (id) candidateIds.add(id);
+    }
+  }
+
+  if (typeof kv.list === 'function') {
+    const prefix = `lookup:${email}:`;
+    let cursor;
+    do {
+      const page = await kv.list({ prefix, cursor });
+      for (const keyObj of (page?.keys || [])) {
+        const ids = await kv.get(keyObj.name, 'json');
+        if (Array.isArray(ids)) {
+          for (const id of ids) {
+            if (id) candidateIds.add(id);
+          }
+        }
+      }
+      cursor = page && !page.list_complete ? page.cursor : undefined;
+    } while (cursor);
+  }
+
+  const results = [];
+  for (const id of candidateIds) {
+    const order = await kv.get(`order:${id}`, 'json');
+    if (order && order.status === 'paid') {
+      const matchesBuyer = String(order.buyerEmail || '').toLowerCase() === email;
+      const matchesAccount = String(order.accountEmail || '').toLowerCase() === email;
+      if (matchesBuyer || matchesAccount) {
+        results.push(order);
+      }
     }
   }
 

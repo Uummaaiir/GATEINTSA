@@ -27,7 +27,13 @@ import {
 import { getSecurityHeaders, htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
 import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage } from './_shared/templates.js';
 import { createRazorpayOrder, verifyRazorpaySignature, verifyRazorpayWebhookSignature } from './_shared/razorpay.js';
-import { createOrder, findById, markPaid, findPaidPurchases, createSignedDownloadParams, verifyDownloadToken, normalizePhone } from './_shared/kv-store.js';
+import { createOrder, findById, markPaid, setOrderDriveAccess, findPaidPurchases, findPaidPurchasesByAccountEmail, createSignedDownloadParams, verifyDownloadToken, normalizePhone } from './_shared/kv-store.js';
+import { resolveDriveConfig, grantDriveFolderReaderAccess } from './_shared/gdrive.js';
+import {
+  SESSION_COOKIE_NAME, OAUTH_STATE_COOKIE_NAME,
+  resolveGoogleOAuthConfig, sanitizeRedirectPath, parseCookies, serializeCookie,
+  readSessionUser, createOAuthStateToken, verifySignedToken, createSessionToken, exchangeGoogleCodeForUser
+} from './_shared/auth.js';
 import { randomHex } from './_shared/crypto-utils.js';
 import { createPresignedDownloadUrl, getB2Config } from './_shared/b2-presign.js';
 
@@ -66,6 +72,22 @@ async function applyCouponPricing(product, rawCouponCode) {
   return { finalInr, discountInr, couponApplied: code, couponError: null };
 }
 
+async function maybeGrantBonusDriveAccess(env, kv, order) {
+  if (!order || order.status !== 'paid') return order;
+  const product = findProductById(order.productId);
+  if (!product || !product.bonusDriveAccess) return order;
+  if (order.driveAccess && order.driveAccess.granted === true) return order;
+
+  const driveResult = await grantDriveFolderReaderAccess({
+    env,
+    email: order.buyerEmail,
+    folderId: product.bonusDriveFolderId,
+    orderId: order.id
+  });
+  const updated = await setOrderDriveAccess(kv, order.id, driveResult);
+  return updated || { ...order, driveAccess: driveResult };
+}
+
 function resolveSigningSecret(env) {
   const secret = String(env.SIGNING_SECRET || '').trim();
   if (secret) return secret;
@@ -98,6 +120,32 @@ async function buildDownloadEntries(signingSecret, orderId, product) {
     });
   }
   return items;
+}
+
+async function enrichPaidOrders(signingSecret, orders) {
+  const purchases = [];
+  for (const ord of (orders || [])) {
+    const product = findProductById(ord.productId);
+    if (!product) continue;
+    const { receiptUrl } = await buildSignedUrls(signingSecret, ord.id, product.slug);
+    const downloadItems = await buildDownloadEntries(signingSecret, ord.id, product);
+    purchases.push({
+      orderId: ord.id,
+      paymentId: ord.paymentId,
+      productTitle: product.title,
+      fileName: product.fileName,
+      pages: product.pages,
+      sizeLabel: product.sizeLabel,
+      amountInr: ord.amountInr,
+      paidAt: ord.paidAt,
+      receiptUrl,
+      downloadUrl: downloadItems[0]?.downloadUrl || '',
+      downloads: downloadItems,
+      bonusDriveUrl: product.bonusDriveAccess ? product.bonusDriveUrl : '',
+      driveAccess: product.bonusDriveAccess ? (ord.driveAccess || null) : null
+    });
+  }
+  return purchases;
 }
 
 /**
@@ -154,6 +202,15 @@ export async function onRequest(context) {
   const { keyId: razorpayKeyId, keySecret: razorpayKeySecret } = resolveRazorpayCredentials(env);
   const razorpayWebhookSecret = String(env.RAZORPAY_WEBHOOK_SECRET || '').trim();
   const kv = env.ORDERS_KV;
+  const oauthConfig = resolveGoogleOAuthConfig(env);
+  const currentUser = await readSessionUser(request, signingSecret);
+  const currentPath = `${pathname}${url.search || ''}`;
+  const isSecureReq = url.protocol === 'https:';
+  const authCtx = {
+    currentUser,
+    googleAuthEnabled: oauthConfig.configured,
+    currentPath
+  };
 
   try {
     if (method === 'POST' && pathname.startsWith('/api/') && pathname !== '/api/webhooks/razorpay') {
@@ -162,33 +219,128 @@ export async function onRequest(context) {
       }
     }
 
+    // ─── Optional Google Sign-In Routes ───
+    if (method === 'GET' && pathname === '/api/auth/google/start') {
+      const nextPath = sanitizeRedirectPath(url.searchParams.get('next'), '/library');
+      if (!oauthConfig.configured || !signingSecret) {
+        return new Response(null, {
+          status: 302,
+          headers: { 'Location': nextPath, 'Cache-Control': 'no-store' }
+        });
+      }
+      const nonce = randomHex(16);
+      const stateToken = await createOAuthStateToken(signingSecret, nonce, nextPath);
+      const redirectUri = `${url.origin}/api/auth/google/callback`;
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', oauthConfig.clientId);
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('response_type', 'code');
+      authUrl.searchParams.set('scope', 'openid email profile');
+      authUrl.searchParams.set('state', nonce);
+      authUrl.searchParams.set('prompt', 'select_account');
+
+      const headers = new Headers({
+        'Location': authUrl.toString(),
+        'Cache-Control': 'no-store'
+      });
+      headers.append('Set-Cookie', serializeCookie(OAUTH_STATE_COOKIE_NAME, stateToken, {
+        maxAge: 600,
+        secure: isSecureReq
+      }));
+      return new Response(null, { status: 302, headers });
+    }
+
+    if (method === 'GET' && pathname === '/api/auth/google/callback') {
+      const cookies = parseCookies(request);
+      const statePayload = await verifySignedToken(signingSecret, cookies.get(OAUTH_STATE_COOKIE_NAME) || '');
+      const clearStateCookie = serializeCookie(OAUTH_STATE_COOKIE_NAME, '', { maxAge: 0, secure: isSecureReq });
+      const nextPath = sanitizeRedirectPath(statePayload?.next, '/library');
+
+      if (url.searchParams.get('error')) {
+        const headers = new Headers({ 'Location': nextPath, 'Cache-Control': 'no-store' });
+        headers.append('Set-Cookie', clearStateCookie);
+        return new Response(null, { status: 302, headers });
+      }
+
+      const queryState = String(url.searchParams.get('state') || '');
+      const code = String(url.searchParams.get('code') || '');
+      if (!oauthConfig.configured || !signingSecret || !statePayload ||
+          statePayload.type !== 'oauth_state' || !queryState ||
+          queryState !== statePayload.nonce || !code) {
+        const headers = new Headers({
+          ...getSecurityHeaders(),
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store'
+        });
+        headers.append('Set-Cookie', clearStateCookie);
+        return new Response(
+          renderNotFoundPage({ site, message: 'Google sign-in verification expired or was invalid. Please try again cleanly.', ...authCtx }),
+          { status: 400, headers }
+        );
+      }
+
+      const redirectUri = `${url.origin}/api/auth/google/callback`;
+      const googleUser = await exchangeGoogleCodeForUser({
+        clientId: oauthConfig.clientId,
+        clientSecret: oauthConfig.clientSecret,
+        code,
+        redirectUri
+      });
+      const sessionToken = await createSessionToken(signingSecret, googleUser);
+      const headers = new Headers({
+        'Location': nextPath,
+        'Cache-Control': 'no-store'
+      });
+      headers.append('Set-Cookie', clearStateCookie);
+      headers.append('Set-Cookie', serializeCookie(SESSION_COOKIE_NAME, sessionToken, {
+        maxAge: 14 * 24 * 60 * 60,
+        secure: isSecureReq
+      }));
+      return new Response(null, { status: 302, headers });
+    }
+
+    if (method === 'POST' && pathname === '/api/auth/logout') {
+      const headers = new Headers({
+        ...getSecurityHeaders(),
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+      });
+      headers.append('Set-Cookie', serializeCookie(SESSION_COOKIE_NAME, '', { maxAge: 0, secure: isSecureReq }));
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+    }
+
     // ─── Page Routes ───
     const featuredCoupon = getFeaturedCoupon();
 
     if (method === 'GET' && pathname === '/') {
-      return htmlResponse(renderHomePage({ site, products, gatewayMode, featuredCoupon }));
+      return htmlResponse(renderHomePage({ site, products, gatewayMode, featuredCoupon, ...authCtx }));
     }
 
     if (method === 'GET' && pathname.startsWith('/p/')) {
       const slug = pathname.slice(3).replace(/\/+$/, '');
       const product = findProductBySlug(slug);
       if (!product) {
-        return htmlResponse(renderNotFoundPage({ site, message: 'Requested PDF resource was not found.' }), 404);
+        return htmlResponse(renderNotFoundPage({ site, message: 'Requested PDF resource was not found.', ...authCtx }), 404);
       }
       const related = products.filter(p => p.slug !== slug);
       return htmlResponse(renderProductPage({
-        site, product, related, gatewayMode, razorpayKeyId, featuredCoupon
+        site, product, related, gatewayMode, razorpayKeyId, featuredCoupon, ...authCtx
       }));
     }
 
     if (method === 'GET' && pathname === '/library') {
-      return htmlResponse(renderLibraryPage({ site }));
+      let accountPurchases = [];
+      if (currentUser && kv && signingSecret) {
+        const orders = await findPaidPurchasesByAccountEmail(kv, currentUser.email);
+        accountPurchases = await enrichPaidOrders(signingSecret, orders);
+      }
+      return htmlResponse(renderLibraryPage({ site, accountPurchases, ...authCtx }));
     }
 
     if (method === 'GET' && pathname.startsWith('/order/')) {
       if (!kv || !signingSecret) {
         return htmlResponse(renderNotFoundPage({
-          site, message: 'Order lookup is temporarily unavailable while server bindings are being configured.'
+          site, message: 'Order lookup is temporarily unavailable while server bindings are being configured.', ...authCtx
         }), 503);
       }
       const orderId = pathname.slice('/order/'.length).replace(/\/+$/, '');
@@ -196,25 +348,26 @@ export async function onRequest(context) {
       const exp = url.searchParams.get('exp') || '';
       const order = await findById(kv, orderId);
       if (!order || order.status !== 'paid') {
-        return htmlResponse(renderNotFoundPage({ site, message: 'Paid order receipt not found.' }), 404);
+        return htmlResponse(renderNotFoundPage({ site, message: 'Paid order receipt not found.', ...authCtx }), 404);
       }
       const product = findProductById(order.productId);
       if (!product || !(await verifyDownloadToken(signingSecret, order.id, product.slug, token, exp))) {
         return htmlResponse(renderNotFoundPage({
-          site, message: 'Access token invalid or expired. Please generate a fresh link from My Purchases.'
+          site, message: 'Access token invalid or expired. Please generate a fresh link from My Purchases.', ...authCtx
         }), 403);
       }
       const downloadItems = await buildDownloadEntries(signingSecret, order.id, product);
       return htmlResponse(renderOrderReceiptPage({
         site, order, product,
         downloadUrl: downloadItems[0]?.downloadUrl || '',
-        downloadItems
+        downloadItems,
+        ...authCtx
       }));
     }
 
     const policyRoutes = { '/terms': 'terms', '/privacy': 'privacy', '/refund-policy': 'refund', '/contact': 'contact' };
     if (method === 'GET' && policyRoutes[pathname]) {
-      return htmlResponse(renderPolicyPage({ site, pageKey: policyRoutes[pathname] }));
+      return htmlResponse(renderPolicyPage({ site, pageKey: policyRoutes[pathname], ...authCtx }));
     }
 
     // ─── API Routes ───
@@ -237,7 +390,8 @@ export async function onRequest(context) {
           razorpayConfigured: gatewayMode === 'razorpay',
           kvBound,
           b2Configured,
-          signingSecretConfigured: Boolean(String(env.SIGNING_SECRET || '').trim())
+          signingSecretConfigured: Boolean(String(env.SIGNING_SECRET || '').trim()),
+          driveConfigured: resolveDriveConfig(env).configured
         },
         envPresent,
         productsCount: products.length,
@@ -313,6 +467,7 @@ export async function onRequest(context) {
           amountInr: pricing.finalInr, amountPaise, currency: 'INR',
           couponCode: pricing.couponApplied,
           buyerEmail, buyerPhone, buyerName,
+          accountEmail: currentUser ? currentUser.email : null,
           status: 'created', mode: 'razorpay', createdAt: new Date().toISOString()
         });
 
@@ -331,6 +486,7 @@ export async function onRequest(context) {
         amountInr: pricing.finalInr, amountPaise, currency: 'INR',
         couponCode: pricing.couponApplied,
         buyerEmail, buyerPhone, buyerName,
+        accountEmail: currentUser ? currentUser.email : null,
         status: 'created', mode: 'demo', createdAt: new Date().toISOString()
       });
 
@@ -367,13 +523,15 @@ export async function onRequest(context) {
         if (order.paymentId && order.paymentId !== rzpPaymentId) {
           return jsonResponse({ error: 'Order already paid with a different payment reference.' }, 409);
         }
-        const { receiptUrl } = await buildSignedUrls(signingSecret, order.id, order.productSlug);
-        return jsonResponse({ verified: true, orderId: order.id, redirectUrl: receiptUrl });
+        const paidWithDrive = await maybeGrantBonusDriveAccess(env, kv, order);
+        const { receiptUrl } = await buildSignedUrls(signingSecret, paidWithDrive.id, paidWithDrive.productSlug);
+        return jsonResponse({ verified: true, orderId: paidWithDrive.id, redirectUrl: receiptUrl });
       }
 
       const paid = await markPaid(kv, order.id, { paymentId: rzpPaymentId, signature: rzpSignature, mode: 'razorpay' });
-      const { receiptUrl } = await buildSignedUrls(signingSecret, paid.id, paid.productSlug);
-      return jsonResponse({ verified: true, orderId: paid.id, redirectUrl: receiptUrl });
+      const paidWithDrive = await maybeGrantBonusDriveAccess(env, kv, paid);
+      const { receiptUrl } = await buildSignedUrls(signingSecret, paidWithDrive.id, paidWithDrive.productSlug);
+      return jsonResponse({ verified: true, orderId: paidWithDrive.id, redirectUrl: receiptUrl });
     }
 
     if (method === 'POST' && pathname === '/api/webhooks/razorpay') {
@@ -399,11 +557,14 @@ export async function onRequest(context) {
         const paymentEntity = event.payload && event.payload.payment && event.payload.payment.entity;
         if (paymentEntity && paymentEntity.order_id) {
           const order = await findById(kv, paymentEntity.order_id);
-          if (order && order.mode === 'razorpay' && order.status !== 'paid' &&
+          if (order && order.mode === 'razorpay' &&
               paymentEntity.currency === 'INR' &&
               Number(paymentEntity.amount) === order.amountPaise &&
               (paymentEntity.status === 'captured' || paymentEntity.captured === true)) {
-            await markPaid(kv, order.id, { paymentId: paymentEntity.id, signature: sig, mode: 'razorpay' });
+            const paidOrder = order.status === 'paid'
+              ? order
+              : await markPaid(kv, order.id, { paymentId: paymentEntity.id, signature: sig, mode: 'razorpay' });
+            await maybeGrantBonusDriveAccess(env, kv, paidOrder);
           }
         }
       }
@@ -428,8 +589,9 @@ export async function onRequest(context) {
         paymentId: `pay_demo_${methodLabel.toLowerCase()}_${randomHex(6)}`,
         mode: 'demo'
       });
-      const { receiptUrl } = await buildSignedUrls(signingSecret, paid.id, paid.productSlug);
-      return jsonResponse({ verified: true, orderId: paid.id, redirectUrl: receiptUrl });
+      const paidWithDrive = await maybeGrantBonusDriveAccess(env, kv, paid);
+      const { receiptUrl } = await buildSignedUrls(signingSecret, paidWithDrive.id, paidWithDrive.productSlug);
+      return jsonResponse({ verified: true, orderId: paidWithDrive.id, redirectUrl: receiptUrl });
     }
 
     if (method === 'POST' && pathname === '/api/purchases/lookup') {
@@ -448,22 +610,7 @@ export async function onRequest(context) {
       }
 
       const matches = await findPaidPurchases(kv, { email, phone, orderId }, products);
-      const purchases = [];
-      for (const ord of matches) {
-        const product = findProductById(ord.productId);
-        if (!product) continue;
-        const { receiptUrl } = await buildSignedUrls(signingSecret, ord.id, product.slug);
-        const downloadItems = await buildDownloadEntries(signingSecret, ord.id, product);
-        purchases.push({
-          orderId: ord.id, paymentId: ord.paymentId,
-          productTitle: product.title, fileName: product.fileName,
-          pages: product.pages, sizeLabel: product.sizeLabel,
-          amountInr: ord.amountInr, paidAt: ord.paidAt,
-          receiptUrl,
-          downloadUrl: downloadItems[0]?.downloadUrl || '',
-          downloads: downloadItems
-        });
-      }
+      const purchases = await enrichPaidOrders(signingSecret, matches);
 
       return jsonResponse({ purchases });
     }
@@ -511,7 +658,7 @@ export async function onRequest(context) {
       });
     }
 
-    return htmlResponse(renderNotFoundPage({ site }), 404);
+    return htmlResponse(renderNotFoundPage({ site, ...authCtx }), 404);
 
   } catch (err) {
     if (err.status) {

@@ -47,8 +47,58 @@ function orderStorefrontProducts(products) {
   return { sorted, topPair, remainingBooks, orderedAll: [...topPair, ...remainingBooks] };
 }
 
-function renderLayout({ title, description, site, bodyHtml, activeNav = '', extraHead = '' }) {
+const GOOGLE_G_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+  <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.58-5.15 3.58-8.84z"/>
+  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3.01c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24z"/>
+  <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.61H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4-3.11z"/>
+  <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4 3.11C6.22 6.87 8.87 4.76 12 4.76z"/>
+</svg>`;
+
+function renderLayout({
+  title, description, site, bodyHtml, activeNav = '', extraHead = '',
+  currentUser = null, googleAuthEnabled = false, currentPath = '/'
+}) {
   const featuredCoupon = getFeaturedCoupon();
+  const nextEncoded = encodeURIComponent(currentPath || '/');
+  const loginHref = `/api/auth/google/start?next=${nextEncoded}`;
+  const desktopAuthHtml = currentUser ? `
+        <div class="nav-user-chip desktop-only">
+          <a href="/library" class="nav-user-link" title="Signed in as ${escapeHtml(currentUser.email)}">
+            <span class="user-avatar-sm">${escapeHtml(currentUser.initial)}</span>
+            <span class="nav-user-name">${escapeHtml(currentUser.name)}</span>
+          </a>
+          <button type="button" class="nav-logout-btn js-logout-btn">Sign out</button>
+        </div>` : (googleAuthEnabled ? `
+        <a href="${loginHref}" class="btn-google-nav desktop-only" aria-label="Sign in with Google (Optional)">
+          ${GOOGLE_G_ICON}
+          <span>Sign in</span>
+        </a>` : '');
+
+  const drawerAuthHtml = currentUser ? `
+        <div class="drawer-auth-card is-signed-in">
+          <div class="drawer-user-row">
+            <span class="user-avatar-sm">${escapeHtml(currentUser.initial)}</span>
+            <div class="drawer-user-meta">
+              <strong>${escapeHtml(currentUser.name)}</strong>
+              <span>${escapeHtml(currentUser.email)}</span>
+            </div>
+          </div>
+          <div class="drawer-auth-actions">
+            <a href="/library" class="btn btn-primary btn-sm">My Purchases</a>
+            <button type="button" class="btn btn-outline btn-sm js-logout-btn">Sign out</button>
+          </div>
+        </div>` : (googleAuthEnabled ? `
+        <div class="drawer-auth-card">
+          <div class="drawer-auth-copy">
+            <strong>Access across devices (Optional)</strong>
+            <span>Sign in to access your paid books from any phone or laptop.</span>
+          </div>
+          <a href="${loginHref}" class="btn-google btn-google-full">
+            ${GOOGLE_G_ICON}
+            <span>Continue with Google</span>
+          </a>
+        </div>` : '');
+
   const { orderedAll: drawerBooks } = orderStorefrontProducts(catalogProducts);
   const drawerBooksHtml = drawerBooks.map(item => {
     const deal = featuredCoupon ? calculateCouponDiscount(item.priceInr, featuredCoupon) : null;
@@ -71,7 +121,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=19" />
+  <link rel="stylesheet" href="/styles.css?v=21" />
   ${extraHead}
 </head>
 <body>
@@ -96,6 +146,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
           <a href="/contact" class="nav-link ${activeNav === 'contact' ? 'is-active' : ''}">Support</a>
         </nav>
         <a href="/library" class="nav-pill-link mobile-only ${activeNav === 'library' ? 'is-active' : ''}">My Purchases</a>
+        ${desktopAuthHtml}
         <button type="button" id="theme-toggle-btn" class="theme-toggle" aria-label="Switch to light mode" title="Toggle dark or light mode">
           <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="5"/>
@@ -143,6 +194,11 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
       </div>
 
       <div class="drawer-body">
+        ${drawerAuthHtml ? `
+        <div class="drawer-group">
+          <span class="drawer-label">Account</span>
+          ${drawerAuthHtml}
+        </div>` : ''}
         <div class="drawer-group">
           <span class="drawer-label">Navigate</span>
           <a href="/" class="drawer-link ${activeNav === 'catalog' ? 'is-active' : ''}">Catalog (All Textbooks)</a>
@@ -224,7 +280,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
     </div>
   </footer>
 
-  <script src="/app.js?v=9" defer></script>
+  <script src="/app.js?v=11" defer></script>
 </body>
 </html>`;
 }
@@ -269,7 +325,10 @@ function renderCatalogBookCard(p, { featuredCoupon, extraClass = '', eager = fal
     </article>`;
 }
 
-export function renderHomePage({ site, products, gatewayMode, featuredCoupon = null }) {
+export function renderHomePage({
+  site, products, gatewayMode, featuredCoupon = null,
+  currentUser = null, googleAuthEnabled = false, currentPath = '/'
+}) {
   const { sorted: sortedProducts, topPair, remainingBooks } = orderStorefrontProducts(products);
   const singleBooks = sortedProducts.filter(p => !p.isBundle);
   const totalPages = (singleBooks.length ? singleBooks : sortedProducts).reduce((sum, p) => sum + Number(p.pages || 0), 0);
@@ -528,10 +587,16 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
     </div>
   </section>`;
 
-  return renderLayout({ title: site.storeTitle, description: site.storeSubtitle, site, bodyHtml, activeNav: 'catalog' });
+  return renderLayout({
+    title: site.storeTitle, description: site.storeSubtitle, site, bodyHtml, activeNav: 'catalog',
+    currentUser, googleAuthEnabled, currentPath
+  });
 }
 
-export function renderProductPage({ site, product, related, gatewayMode, razorpayKeyId, featuredCoupon = null }) {
+export function renderProductPage({
+  site, product, related, gatewayMode, razorpayKeyId, featuredCoupon = null,
+  currentUser = null, googleAuthEnabled = false, currentPath = '/'
+}) {
   const badgesHtml = (product.badges || []).map(b => `<span class="meta-pill">${escapeHtml(b)}</span>`).join('');
   const howBuiltHtml = (product.howBuilt || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
   const whatsInsideHtml = (product.whatsInside || []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
@@ -772,8 +837,20 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
 
           <form id="checkout-form" novalidate>
             <div class="field-group">
-              <label for="buyer-email">Email <span class="label-hint">(where receipt &amp; PDF link are linked)</span></label>
-              <input id="buyer-email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required />
+              <label for="buyer-email">Email <span class="label-hint">${product.bonusDriveAccess ? '(PDF receipt &amp; Bonus Google Drive access)' : '(where receipt &amp; PDF link are linked)'}</span></label>
+              <input id="buyer-email" name="email" type="email" autocomplete="email" placeholder="${product.bonusDriveAccess ? 'your-gmail@gmail.com' : 'you@email.com'}" value="${currentUser ? escapeHtml(currentUser.email) : ''}" required />
+              ${currentUser ? `<p class="signed-in-hint">Signed in as <strong>${escapeHtml(currentUser.email)}</strong> — synced across devices</p>` : ''}
+              ${product.bonusDriveAccess ? `
+              <div class="email-drive-warning" role="note">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/>
+                  <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                <div>
+                  <strong>Use your correct Google / Gmail email:</strong> Extra bonus Google Drive resources will be shared directly to this email after payment.
+                </div>
+              </div>` : ''}
             </div>
             <div class="field-group">
               <label for="buyer-phone">Phone number</label>
@@ -889,11 +966,15 @@ export function renderProductPage({ site, product, related, gatewayMode, razorpa
     title: `${product.shortTitle} · ${site.brandName}`,
     description: product.summary,
     site, bodyHtml, activeNav: 'catalog',
-    extraHead: razorpayScript
+    extraHead: razorpayScript,
+    currentUser, googleAuthEnabled, currentPath
   });
 }
 
-export function renderOrderReceiptPage({ site, order, product, downloadUrl, downloadItems = [] }) {
+export function renderOrderReceiptPage({
+  site, order, product, downloadUrl, downloadItems = [],
+  currentUser = null, googleAuthEnabled = false, currentPath = '/'
+}) {
   const paidDate = order.paidAt
     ? new Date(order.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
     : 'Confirmed';
@@ -916,6 +997,24 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl, down
         <a href="${escapeHtml(item.downloadUrl)}" class="btn btn-primary">Download PDF (${escapeHtml(item.sizeLabel)})</a>
       </div>`).join('');
 
+  const hasDriveBonus = Boolean(product.bonusDriveAccess && product.bonusDriveUrl);
+  const driveAccess = order.driveAccess || null;
+  const driveGranted = Boolean(driveAccess && driveAccess.granted);
+  const bonusDriveHtml = hasDriveBonus ? `
+      <div class="bonus-drive-box">
+        <div class="bonus-drive-info">
+          <div class="bonus-drive-head">
+            <strong>Bonus Resources · Google Drive</strong>
+            <span class="bonus-drive-badge ${driveGranted ? 'is-granted' : 'is-pending'}">${driveGranted ? 'Access Granted' : 'Drive Link'}</span>
+          </div>
+          <p class="bonus-drive-desc">Extra bonus study materials updated here over time — access is linked directly to your Google email.</p>
+          <p class="bonus-drive-email">${driveGranted
+            ? `Reader access automatically granted to <code>${escapeHtml(order.buyerEmail)}</code>.`
+            : `Access queued for <code>${escapeHtml(order.buyerEmail)}</code>. If opening asks for permission, ensure you are signed in with this Google account or contact <a href="/contact" class="text-link">Support</a> with your Order ID.`}</p>
+        </div>
+        <a href="${escapeHtml(product.bonusDriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Open Bonus Google Drive →</a>
+      </div>` : '';
+
   const bodyHtml = `
   <div class="container narrow-wrap">
     <div class="card receipt-card" data-save-purchase="true"
@@ -923,7 +1022,8 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl, down
          data-product-title="${escapeHtml(product.title)}"
          data-amount-inr="${escapeHtml(order.amountInr)}"
          data-download-url="${escapeHtml(filesToDownload[0]?.downloadUrl || downloadUrl)}"
-         data-downloads="${escapeHtml(JSON.stringify(filesToDownload))}">
+         data-downloads="${escapeHtml(JSON.stringify(filesToDownload))}"
+         data-bonus-drive-url="${hasDriveBonus ? escapeHtml(product.bonusDriveUrl) : ''}">
       <div class="receipt-status-bar">
         <span class="status-badge">Payment Verified</span>
         <span class="receipt-id">Order ${escapeHtml(order.id)}</span>
@@ -934,6 +1034,7 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl, down
       <div class="download-list">
         ${downloadBoxesHtml}
       </div>
+      ${bonusDriveHtml}
 
       <dl class="details-list">
         <div class="detail-item"><dt>Order ID</dt><dd><code>${escapeHtml(order.id)}</code></dd></div>
@@ -955,22 +1056,78 @@ export function renderOrderReceiptPage({ site, order, product, downloadUrl, down
   return renderLayout({
     title: `Order ${order.id} · ${site.brandName}`,
     description: 'Verified purchase receipt and instant PDF download.',
-    site, bodyHtml, activeNav: 'library'
+    site, bodyHtml, activeNav: 'library',
+    currentUser, googleAuthEnabled, currentPath
   });
 }
 
-export function renderLibraryPage({ site }) {
+export function renderLibraryPage({
+  site, accountPurchases = [],
+  currentUser = null, googleAuthEnabled = false, currentPath = '/library'
+}) {
+  const accountRowsHtml = accountPurchases.map(item => {
+    const dls = Array.isArray(item.downloads) ? item.downloads : [];
+    const isBundle = dls.length > 1;
+    const linksHtml = isBundle
+      ? `<div class="purchase-bundle-links">
+          ${dls.map((dl, idx) =>
+            `<a href="${escapeHtml(dl.downloadUrl)}" class="btn btn-primary btn-sm">${idx + 1}. ${escapeHtml(dl.shortTitle || dl.fileName)}${dl.sizeLabel ? ` (${escapeHtml(dl.sizeLabel)})` : ''}</a>`
+          ).join('')}
+          ${item.bonusDriveUrl ? `<a href="${escapeHtml(item.bonusDriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Bonus Google Drive Folder →</a>` : ''}
+        </div>`
+      : `<div><a href="${escapeHtml(dls[0]?.downloadUrl || item.downloadUrl)}" class="btn btn-primary btn-sm">Download PDF</a></div>`;
+    return `
+      <div class="purchase-result-row ${isBundle ? 'is-bundle' : ''}">
+        <div>
+          <strong>${escapeHtml(item.productTitle)}</strong>
+          <div class="purchase-result-meta">Order: ${escapeHtml(item.orderId)} · Paid: ${formatInr(item.amountInr)}${item.sizeLabel ? ` · ${escapeHtml(item.sizeLabel)}` : ''}</div>
+        </div>
+        ${linksHtml}
+      </div>`;
+  }).join('');
+
+  const accountSectionHtml = currentUser ? `
+    <div class="card content-card account-library-card">
+      <div class="account-library-head">
+        <div class="drawer-user-row">
+          <span class="user-avatar-sm">${escapeHtml(currentUser.initial)}</span>
+          <div>
+            <strong>Signed in: ${escapeHtml(currentUser.name)}</strong>
+            <div class="purchase-result-meta">${escapeHtml(currentUser.email)} · Cross-device access active</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm js-logout-btn">Sign out</button>
+      </div>
+      ${accountPurchases.length > 0
+        ? `<div class="lookup-results">${accountRowsHtml}</div>`
+        : `<p class="lead-copy" style="margin:12px 0 0;">No paid purchases linked to <strong>${escapeHtml(currentUser.email)}</strong> yet. Paid with a different email? Use lookup below.</p>`}
+    </div>` : (googleAuthEnabled ? `
+    <div class="card content-card account-library-card">
+      <div class="account-library-head">
+        <div>
+          <span class="eyebrow">OPTIONAL · MULTI-DEVICE SYNC</span>
+          <h2>Access Purchases From Any Device</h2>
+          <p class="lead-copy" style="margin:4px 0 0;">Login is completely optional. Sign in with Google to unlock paid PDFs across different devices anytime, or recover orders below without logging in.</p>
+        </div>
+        <a href="/api/auth/google/start?next=%2Flibrary" class="btn-google">
+          ${GOOGLE_G_ICON}
+          <span>Continue with Google</span>
+        </a>
+      </div>
+    </div>` : '');
+
   const bodyHtml = `
   <div class="container narrow-wrap">
+    ${accountSectionHtml}
     <div class="card content-card">
       <span class="eyebrow">PURCHASE RECOVERY &amp; DOWNLOADS</span>
       <h1>My Purchases</h1>
-      <p class="lead-copy">Enter your registered email address together with either your 10-digit mobile number or your Order ID to retrieve fresh download links.</p>
+      <p class="lead-copy">Enter your registered email address together with either your 10-digit mobile number or your Order ID to retrieve fresh download links (no login needed).</p>
 
       <form id="library-lookup-form" class="lookup-form">
         <div class="field-group">
           <label for="lookup-email">Registered email address</label>
-          <input id="lookup-email" type="email" placeholder="you@email.com" required />
+          <input id="lookup-email" type="email" placeholder="you@email.com" value="${currentUser ? escapeHtml(currentUser.email) : ''}" required />
         </div>
         <div class="lookup-grid">
           <div class="field-group">
@@ -998,11 +1155,15 @@ export function renderLibraryPage({ site }) {
   return renderLayout({
     title: `My Purchases · ${site.brandName}`,
     description: 'Access and download your purchased GATE CSE 2027 PDFs.',
-    site, bodyHtml, activeNav: 'library'
+    site, bodyHtml, activeNav: 'library',
+    currentUser, googleAuthEnabled, currentPath
   });
 }
 
-export function renderPolicyPage({ site, pageKey }) {
+export function renderPolicyPage({
+  site, pageKey,
+  currentUser = null, googleAuthEnabled = false, currentPath = '/'
+}) {
   const pages = {
     terms: {
       title: 'Terms of Use', nav: '',
@@ -1063,11 +1224,15 @@ export function renderPolicyPage({ site, pageKey }) {
   return renderLayout({
     title: `${doc.title} · ${site.brandName}`,
     description: `${doc.title} for ${site.brandName}.`,
-    site, bodyHtml, activeNav: doc.nav
+    site, bodyHtml, activeNav: doc.nav,
+    currentUser, googleAuthEnabled, currentPath
   });
 }
 
-export function renderNotFoundPage({ site, message = 'The requested page or resource could not be found.' }) {
+export function renderNotFoundPage({
+  site, message = 'The requested page or resource could not be found.',
+  currentUser = null, googleAuthEnabled = false, currentPath = '/'
+}) {
   const bodyHtml = `
   <div class="container narrow-wrap">
     <div class="card content-card">
@@ -1081,7 +1246,8 @@ export function renderNotFoundPage({ site, message = 'The requested page or reso
   return renderLayout({
     title: `Not Found · ${site.brandName}`,
     description: message,
-    site, bodyHtml
+    site, bodyHtml,
+    currentUser, googleAuthEnabled, currentPath
   });
 }
 

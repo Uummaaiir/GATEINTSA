@@ -151,13 +151,22 @@
     var actions = document.createElement('div');
     if (downloads && downloads.length > 1) {
       actions.className = 'purchase-bundle-links';
-      downloads.forEach(function (dl, idx) {
+        downloads.forEach(function (dl, idx) {
         var dlLink = document.createElement('a');
         dlLink.className = 'btn btn-primary btn-sm';
         dlLink.href = dl.downloadUrl;
         dlLink.textContent = (idx + 1) + '. ' + (dl.shortTitle || dl.fileName) + (dl.sizeLabel ? ' (' + dl.sizeLabel + ')' : '');
         actions.appendChild(dlLink);
       });
+      if (item.bonusDriveUrl) {
+        var driveLink = document.createElement('a');
+        driveLink.className = 'btn btn-outline btn-sm';
+        driveLink.href = item.bonusDriveUrl;
+        driveLink.target = '_blank';
+        driveLink.rel = 'noopener noreferrer';
+        driveLink.textContent = 'Open Bonus Google Drive Folder →';
+        actions.appendChild(driveLink);
+      }
     } else {
       var dlLink = document.createElement('a');
       dlLink.className = 'btn btn-primary btn-sm';
@@ -185,6 +194,7 @@
       amountInr: Number(receiptCard.getAttribute('data-amount-inr')),
       downloadUrl: receiptCard.getAttribute('data-download-url'),
       downloads: Array.isArray(parsedDownloads) ? parsedDownloads : null,
+      bonusDriveUrl: receiptCard.getAttribute('data-bonus-drive-url') || '',
       savedAt: new Date().toISOString()
     });
   }
@@ -686,4 +696,15 @@
       }
     });
   }
+
+  // Optional Account Logout Handler
+  document.querySelectorAll('.js-logout-btn').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      btn.disabled = true;
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+      } catch (e) {}
+      window.location.reload();
+    });
+  });
 })();

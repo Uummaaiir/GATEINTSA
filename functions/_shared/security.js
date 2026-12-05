@@ -41,7 +41,8 @@ export function htmlResponse(html, status = 200) {
     status,
     headers: {
       ...getSecurityHeaders(),
-      'Content-Type': 'text/html; charset=utf-8'
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'private, no-store'
     }
   });
 }
