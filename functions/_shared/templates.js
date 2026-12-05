@@ -2,7 +2,7 @@
  * HTML template rendering for Cloudflare Pages Functions.
  */
 
-import { calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
+import { products as catalogProducts, getFeaturedCoupon, calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -37,7 +37,32 @@ function renderPromoBanner(featuredCoupon) {
     </div>`;
 }
 
+function orderStorefrontProducts(products) {
+  const sorted = [...products].sort((a, b) => a.priceInr - b.priceInr);
+  const bundleBook = sorted.find(p => p.isBundle);
+  const starterBook = sorted.find(p => p.id === 'priority-tables-blueprint');
+  const topPair = [bundleBook, starterBook].filter(Boolean);
+  const topPairIds = new Set(topPair.map(p => p.id));
+  const remainingBooks = sorted.filter(p => !topPairIds.has(p.id));
+  return { sorted, topPair, remainingBooks, orderedAll: [...topPair, ...remainingBooks] };
+}
+
 function renderLayout({ title, description, site, bodyHtml, activeNav = '', extraHead = '' }) {
+  const featuredCoupon = getFeaturedCoupon();
+  const { orderedAll: drawerBooks } = orderStorefrontProducts(catalogProducts);
+  const drawerBooksHtml = drawerBooks.map(item => {
+    const deal = featuredCoupon ? calculateCouponDiscount(item.priceInr, featuredCoupon) : null;
+    const href = featuredCoupon
+      ? `/p/${escapeHtml(item.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
+      : `/p/${escapeHtml(item.slug)}`;
+    const priceDisplay = deal ? formatInr(deal.finalInr) : formatInr(item.priceInr);
+    return `
+      <a href="${href}" class="drawer-book-link">
+        <span class="drawer-book-name">${escapeHtml(item.shortTitle)}</span>
+        <span class="drawer-book-price">${priceDisplay}</span>
+      </a>`;
+  }).join('');
+
   return `<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
@@ -46,7 +71,7 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=19" />
   ${extraHead}
 </head>
 <body>
@@ -61,15 +86,16 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
         </span>
         <span class="brand-text">
           <strong>${escapeHtml(site.brandName)}</strong>
-          <span class="brand-sub">GATE CSE 2027</span>
+          <span class="brand-sub desktop-only">GATE CSE 2027</span>
         </span>
       </a>
-      <div class="topbar-right">
-        <nav class="topnav" aria-label="Primary navigation">
+      <div class="topbar-actions">
+        <nav class="topnav desktop-only" aria-label="Primary navigation">
           <a href="/" class="nav-link ${activeNav === 'catalog' ? 'is-active' : ''}">Catalog</a>
           <a href="/library" class="nav-link ${activeNav === 'library' ? 'is-active' : ''}">My Purchases</a>
           <a href="/contact" class="nav-link ${activeNav === 'contact' ? 'is-active' : ''}">Support</a>
         </nav>
+        <a href="/library" class="nav-pill-link mobile-only ${activeNav === 'library' ? 'is-active' : ''}">My Purchases</a>
         <button type="button" id="theme-toggle-btn" class="theme-toggle" aria-label="Switch to light mode" title="Toggle dark or light mode">
           <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="12" cy="12" r="5"/>
@@ -88,46 +114,172 @@ function renderLayout({ title, description, site, bodyHtml, activeNav = '', extr
           <span class="theme-label-light">Light</span>
           <span class="theme-label-dark">Dark</span>
         </button>
+        <button type="button" id="drawer-open-btn" class="icon-btn drawer-trigger mobile-only" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer" title="Menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
+
+  <div id="nav-drawer" class="drawer-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Site navigation drawer">
+    <aside class="drawer-panel">
+      <div class="drawer-head">
+        <a href="/" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>${escapeHtml(site.brandName)}</strong>
+          </span>
+        </a>
+        <button type="button" id="drawer-close-btn" class="icon-btn" aria-label="Close menu">&times;</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="drawer-group">
+          <span class="drawer-label">Navigate</span>
+          <a href="/" class="drawer-link ${activeNav === 'catalog' ? 'is-active' : ''}">Catalog (All Textbooks)</a>
+          <a href="/library" class="drawer-link ${activeNav === 'library' ? 'is-active' : ''}">My Purchases &amp; Downloads</a>
+          <a href="/contact" class="drawer-link ${activeNav === 'contact' ? 'is-active' : ''}">Support &amp; Help</a>
+        </div>
+
+        <div class="drawer-group">
+          <span class="drawer-label">GATE CSE 2027 Editions</span>
+          ${drawerBooksHtml}
+        </div>
+
+        ${featuredCoupon ? `
+        <div class="drawer-promo-box">
+          <div class="drawer-promo-copy">
+            <span class="promo-badge">${featuredCoupon.discountPercent}% OFF</span>
+            <span>Use code <code>${escapeHtml(featuredCoupon.code)}</code></span>
+          </div>
+          <button type="button" class="promo-copy-btn" data-copy-coupon="${escapeHtml(featuredCoupon.code)}">
+            <span class="promo-copy-label">Copy ${escapeHtml(featuredCoupon.code)}</span>
+          </button>
+        </div>` : ''}
+
+        <div class="drawer-group">
+          <span class="drawer-label">Policies</span>
+          <a href="/terms" class="drawer-link drawer-link-sm">Terms of Use</a>
+          <a href="/privacy" class="drawer-link drawer-link-sm">Privacy Policy</a>
+          <a href="/refund-policy" class="drawer-link drawer-link-sm">Cancellation &amp; Refund Policy</a>
+        </div>
+      </div>
+
+      <div class="drawer-foot">
+        <span>Support: <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></span>
+      </div>
+    </aside>
+  </div>
 
   <main class="main-shell">
     ${bodyHtml}
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <strong>${escapeHtml(site.brandName)}</strong>
-        <p>${escapeHtml(site.sellerName)} · Digital academic study textbooks in PDF format. Payments processed securely in INR via Razorpay.</p>
-        <p class="footer-support">Support: <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></p>
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <strong>${escapeHtml(site.brandName)}</strong>
+          <p>${escapeHtml(site.sellerName)} · Digital study textbooks in PDF format. Secure INR payments via Razorpay.</p>
+          <p class="footer-support">Support: <a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></p>
+        </div>
+        <div class="footer-links desktop-only">
+          <a href="/">All PDFs</a>
+          <a href="/library">My Purchases</a>
+          <a href="/terms">Terms of Use</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/refund-policy">Refund Policy</a>
+          <a href="/contact">Contact</a>
+        </div>
+        <div class="footer-cols mobile-only">
+          <div class="footer-col">
+            <span class="footer-col-title">Browse</span>
+            <a href="/">All PDFs</a>
+            <a href="/p/gate-cse-2027-complete-master-book${featuredCoupon ? `?coupon=${encodeURIComponent(featuredCoupon.code)}` : ''}">Complete Bundle</a>
+            <a href="/p/gate-cse-2027-priority-tables-master-blueprint${featuredCoupon ? `?coupon=${encodeURIComponent(featuredCoupon.code)}` : ''}">Priority Matrix</a>
+            <a href="/library">My Purchases</a>
+          </div>
+          <div class="footer-col">
+            <span class="footer-col-title">Help &amp; Policies</span>
+            <a href="/contact">Support</a>
+            <a href="/terms">Terms of Use</a>
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/refund-policy">Refund Policy</a>
+          </div>
+        </div>
       </div>
-      <div class="footer-links">
-        <a href="/">All PDFs</a>
-        <a href="/library">My Purchases</a>
-        <a href="/terms">Terms of Use</a>
-        <a href="/privacy">Privacy Policy</a>
-        <a href="/refund-policy">Refund Policy</a>
-        <a href="/contact">Contact</a>
+      <div class="footer-bottom mobile-only">
+        <span>© 2026 ${escapeHtml(site.brandName)}</span>
+        <span>Instant PDF Delivery · Razorpay Secure</span>
       </div>
     </div>
   </footer>
 
-  <script src="/app.js?v=8" defer></script>
+  <script src="/app.js?v=9" defer></script>
 </body>
 </html>`;
 }
 
+function renderCatalogBookCard(p, { featuredCoupon, extraClass = '', eager = false } = {}) {
+  const deal = featuredCoupon ? calculateCouponDiscount(p.priceInr, featuredCoupon) : null;
+  const buyHref = featuredCoupon
+    ? `/p/${escapeHtml(p.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
+    : `/p/${escapeHtml(p.slug)}`;
+
+  return `
+    <article class="catalog-card ${extraClass}">
+      <a href="${buyHref}" class="catalog-cover-link" aria-label="Open ${escapeHtml(p.shortTitle)}">
+        <div class="book-frame">
+          <img src="${escapeHtml(p.coverImage)}" alt="${escapeHtml(p.title)}" class="catalog-cover" loading="${eager ? 'eager' : 'lazy'}" />
+        </div>
+      </a>
+      <div class="catalog-body">
+        <h2 class="catalog-title">
+          <a href="${buyHref}">${escapeHtml(p.shortTitle)}</a>
+        </h2>
+        <p class="book-meta-line">${escapeHtml(p.pages)} Pages · ${escapeHtml(p.sizeLabel)}</p>
+        <div class="catalog-footer">
+          ${deal ? `
+          <div class="price-block">
+            <div class="price-main-row">
+              <span class="price-value">${formatInr(deal.finalInr)}</span>
+              <span class="price-mrp">${formatInr(p.priceInr)}</span>
+              <span class="price-off-tag">${deal.discountPercent}% OFF</span>
+            </div>
+          </div>
+          <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">${p.isBundle ? `Get All 4 PDFs · ${formatInr(deal.finalInr)}` : `Buy · ${formatInr(deal.finalInr)}`} →</a>` : `
+          <div class="price-block">
+            <div class="price-main-row">
+              <span class="price-value">${formatInr(p.priceInr)}</span>
+              <span class="price-note">${p.isBundle ? 'All 4 PDFs' : 'PDF'}</span>
+            </div>
+          </div>
+          <a href="${buyHref}" class="btn btn-primary btn-full catalog-buy-btn">${p.isBundle ? `Get All 4 PDFs · ${formatInr(p.priceInr)}` : `Buy · ${formatInr(p.priceInr)}`} →</a>`}
+        </div>
+      </div>
+    </article>`;
+}
+
 export function renderHomePage({ site, products, gatewayMode, featuredCoupon = null }) {
-  const sortedProducts = [...products].sort((a, b) => a.priceInr - b.priceInr);
+  const { sorted: sortedProducts, topPair, remainingBooks } = orderStorefrontProducts(products);
   const singleBooks = sortedProducts.filter(p => !p.isBundle);
   const totalPages = (singleBooks.length ? singleBooks : sortedProducts).reduce((sum, p) => sum + Number(p.pages || 0), 0);
-  const minPrice = Math.min(...sortedProducts.map(p => p.priceInr));
-  const maxPrice = Math.max(...sortedProducts.map(p => p.priceInr));
-  const minDeal = featuredCoupon ? calculateCouponDiscount(minPrice, featuredCoupon) : null;
+  const minPrice = sortedProducts.length ? sortedProducts[0].priceInr : 0;
+  const maxPrice = sortedProducts.length ? sortedProducts[sortedProducts.length - 1].priceInr : 0;
+  const dealStartPrice = featuredCoupon ? calculateCouponDiscount(minPrice, featuredCoupon).finalInr : minPrice;
+  const dealEndPrice = featuredCoupon ? calculateCouponDiscount(maxPrice, featuredCoupon).finalInr : maxPrice;
+  const priceRangeText = dealStartPrice === dealEndPrice ? formatInr(dealStartPrice) : `${formatInr(dealStartPrice)} – ${formatInr(dealEndPrice)}`;
 
-  const cardsHtml = sortedProducts.map((p, idx) => {
+  const desktopCardsHtml = sortedProducts.map((p, idx) => {
     const deal = featuredCoupon ? calculateCouponDiscount(p.priceInr, featuredCoupon) : null;
     const buyHref = featuredCoupon
       ? `/p/${escapeHtml(p.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
@@ -201,6 +353,21 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
     </article>`;
   }).join('');
 
+  const topPairHtml = topPair.map(p =>
+    renderCatalogBookCard(p, {
+      featuredCoupon,
+      eager: true
+    })
+  ).join('');
+
+  const remainingHtml = remainingBooks.map((p, idx) =>
+    renderCatalogBookCard(p, {
+      featuredCoupon,
+      extraClass: idx === remainingBooks.length - 1 && remainingBooks.length % 2 === 1 ? 'catalog-card-span-mobile' : '',
+      eager: false
+    })
+  ).join('');
+
   const tableRowsHtml = sortedProducts.map(p => {
     const deal = featuredCoupon ? calculateCouponDiscount(p.priceInr, featuredCoupon) : null;
     const rowHref = featuredCoupon
@@ -223,49 +390,120 @@ export function renderHomePage({ site, products, gatewayMode, featuredCoupon = n
   let modeBanner = '';
   if (gatewayMode === 'demo') {
     modeBanner = `<div class="notice-bar">
-        <span><strong>Preview Mode:</strong> Running with <code>ALLOW_DEMO_MODE=true</code>. You can preview every page and test checkout &amp; PDF downloads locally; add your Razorpay keys in Cloudflare Pages Environment Variables for live payments.</span>
+        <span><strong>Preview Mode:</strong> Running with <code>ALLOW_DEMO_MODE=true</code> for local checkout &amp; download verification.</span>
       </div>`;
   } else if (gatewayMode === 'unconfigured') {
     modeBanner = `<div class="notice-bar">
-        <span><strong>Gateway Setup Pending:</strong> Razorpay keys are not active in this deployment yet. Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> under Cloudflare Pages Environment Variables (Production) and redeploy.</span>
+        <span><strong>Gateway Setup Pending:</strong> Add <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> in Cloudflare Pages Environment Variables.</span>
       </div>`;
   }
 
   const bodyHtml = `
-  <section class="store-header-band">
-    <div class="container">
-      ${modeBanner}
-      ${renderPromoBanner(featuredCoupon)}
-      <div class="store-hero-card">
-        <div class="store-hero-main">
-          <span class="eyebrow">OFFICIAL IIT MADRAS GATE 2027 SYLLABUS ALIGNED</span>
-          <h1>${escapeHtml(site.brandName)} — GATE CSE 2027 Textbooks</h1>
-          <p class="store-lead">${escapeHtml(site.storeSubtitle)}. Arranged by exam weightage &amp; priority order for instant download.</p>
+  <div class="desktop-only">
+    <section class="store-header-band">
+      <div class="container">
+        ${modeBanner}
+        ${renderPromoBanner(featuredCoupon)}
+        <div class="store-hero-card">
+          <div class="store-hero-main">
+            <span class="eyebrow">OFFICIAL IIT MADRAS GATE 2027 SYLLABUS ALIGNED</span>
+            <h1>${escapeHtml(site.brandName)} — GATE CSE 2027 Textbooks</h1>
+            <p class="store-lead">${escapeHtml(site.storeSubtitle)}. Arranged by exam weightage &amp; priority order for instant download.</p>
+          </div>
+          <dl class="store-stats" aria-label="Catalog summary">
+            <div class="stat-box"><dt>Catalog</dt><dd>${singleBooks.length} PDFs + Bundle</dd></div>
+            <div class="stat-box"><dt>Total Pages</dt><dd>${totalPages.toLocaleString('en-IN')}</dd></div>
+            <div class="stat-box"><dt>Price Range</dt><dd>${priceRangeText}</dd></div>
+            <div class="stat-box"><dt>Delivery</dt><dd>Instant PDF</dd></div>
+          </dl>
         </div>
-        <dl class="store-stats" aria-label="Catalog summary">
-          <div class="stat-box"><dt>Catalog</dt><dd>${singleBooks.length} PDFs + Bundle</dd></div>
-          <div class="stat-box"><dt>Total Pages</dt><dd>${totalPages.toLocaleString('en-IN')}</dd></div>
-          <div class="stat-box"><dt>Starts At</dt><dd>${minDeal ? `${formatInr(minDeal.finalInr)} w/ ${escapeHtml(featuredCoupon.code)}` : `${formatInr(minPrice)} – ${formatInr(maxPrice)}`}</dd></div>
-          <div class="stat-box"><dt>Delivery</dt><dd>Instant PDF</dd></div>
-        </dl>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="section-block">
-    <div class="container">
-      <div class="section-head">
-        <div>
-          <h2>GATE CSE 2027 Textbook Series</h2>
-          <span class="section-sub">Tap any textbook cover to inspect full contents or buy directly via UPI / Card.</span>
+    <section class="section-block">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>GATE CSE 2027 Textbook Series</h2>
+            <span class="section-sub">Tap any textbook cover to inspect full contents or buy directly via UPI / Card.</span>
+          </div>
+          <span class="sort-pill">Price: Low → High</span>
         </div>
-        <span class="sort-pill">Price: Low → High</span>
+        <div class="catalog-grid">
+          ${desktopCardsHtml}
+        </div>
       </div>
-      <div class="catalog-grid">
-        ${cardsHtml}
+    </section>
+  </div>
+
+  <div class="mobile-only">
+    <section class="store-intro-band">
+      <div class="container">
+        ${modeBanner}
+        <div class="store-intro-bar">
+          <div class="store-intro-top">
+            <div class="store-intro-main">
+              <span class="eyebrow">OFFICIAL IIT MADRAS GATE 2027 SYLLABUS ALIGNED</span>
+              <h1>${escapeHtml(site.brandName)} — GATE CSE 2027 Textbooks</h1>
+              <p class="store-sub-line">${escapeHtml(site.storeSubtitle)}</p>
+            </div>
+            ${featuredCoupon ? `
+            <div class="offer-chip-bar" role="region" aria-label="Promotional discount">
+              <div class="offer-chip-main">
+                <span class="promo-badge">${featuredCoupon.discountPercent}% OFF</span>
+                <span class="offer-chip-text">Code <strong>${escapeHtml(featuredCoupon.code)}</strong></span>
+              </div>
+              <button type="button" class="promo-copy-btn" data-copy-coupon="${escapeHtml(featuredCoupon.code)}" aria-label="Copy coupon code ${escapeHtml(featuredCoupon.code)}">
+                <span class="promo-copy-label">Copy</span>
+              </button>
+            </div>` : ''}
+          </div>
+          <div class="intro-stats-grid" aria-label="Catalog summary">
+            <div class="intro-stat">
+              <span class="intro-stat-label">Catalog</span>
+              <strong class="intro-stat-value">${singleBooks.length} PDFs + Bundle</strong>
+            </div>
+            <div class="intro-stat">
+              <span class="intro-stat-label">Total Pages</span>
+              <strong class="intro-stat-value">${totalPages.toLocaleString('en-IN')}</strong>
+            </div>
+            <div class="intro-stat">
+              <span class="intro-stat-label">Price Range</span>
+              <strong class="intro-stat-value">${priceRangeText}</strong>
+            </div>
+            <div class="intro-stat">
+              <span class="intro-stat-label">Delivery</span>
+              <strong class="intro-stat-value">Instant PDF</strong>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+
+    <section class="section-block section-catalog-top">
+      <div class="container">
+        <div class="section-head section-head-compact">
+          <h2>Top Picks — Complete Pack &amp; Start Here</h2>
+          <span class="sort-pill">₹99 &amp; ₹10</span>
+        </div>
+        <div class="books-grid-2">
+          ${topPairHtml}
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block section-catalog-subjects">
+      <div class="container">
+        <div class="section-head section-head-compact">
+          <h2>Individual Subject PYQ Masterbooks</h2>
+          <span class="sort-pill">Low → High</span>
+        </div>
+        <div class="books-grid-subjects">
+          ${remainingHtml}
+        </div>
+      </div>
+    </section>
+  </div>
 
   <section class="section-block section-tight-top">
     <div class="container">

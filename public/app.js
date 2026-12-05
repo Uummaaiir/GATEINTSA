@@ -27,6 +27,43 @@
     });
   }
 
+  // ── Navigation Drawer ──
+  var drawer = document.getElementById('nav-drawer');
+  var drawerOpenBtn = document.getElementById('drawer-open-btn');
+  var drawerCloseBtn = document.getElementById('drawer-close-btn');
+
+  function openDrawer() {
+    if (!drawer) return;
+    drawer.classList.remove('is-hidden');
+    document.body.classList.add('modal-open');
+    if (drawerOpenBtn) drawerOpenBtn.setAttribute('aria-expanded', 'true');
+    if (drawerCloseBtn) drawerCloseBtn.focus();
+  }
+
+  function closeDrawer() {
+    if (!drawer) return;
+    drawer.classList.add('is-hidden');
+    document.body.classList.remove('modal-open');
+    if (drawerOpenBtn) drawerOpenBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  if (drawerOpenBtn && drawer) {
+    drawerOpenBtn.addEventListener('click', openDrawer);
+  }
+  if (drawerCloseBtn && drawer) {
+    drawerCloseBtn.addEventListener('click', closeDrawer);
+  }
+  if (drawer) {
+    drawer.addEventListener('click', function (e) {
+      if (e.target === drawer) closeDrawer();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !drawer.classList.contains('is-hidden')) {
+        closeDrawer();
+      }
+    });
+  }
+
   // ── Promo Coupon Copy Buttons ──
   function copyTextToClipboard(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
