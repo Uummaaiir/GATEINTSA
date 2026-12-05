@@ -266,16 +266,58 @@ export const coupons = [
     code: 'GATE2027',
     discountPercent: 50,
     active: true,
+    featured: true,
     description: '50% promotional discount (keeps minimum payable >= \u20b91)'
+  },
+  {
+    codeHash: '53237e792688dbd6a0fafbd51af7794bb5494b16b0f0c92118ca6fddc48f9636',
+    discountPercent: 99,
+    active: true,
+    featured: false
+  },
+  {
+    codeHash: 'c9662fbc20a7bc8a7d1bbaa757014b89d1330d39aba0b0c2acfceaeba0771ba8',
+    discountPercent: 75,
+    active: true,
+    featured: false
   }
 ];
 
+const COUPON_HASH_SALT = 'gs-secret-coupon-v1:';
+
+async function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
- * Returns the first active promotional coupon for storefront display.
+ * Resolves an active coupon by exact code or salted SHA-256 hash.
+ * @param {string} rawCode
+ * @returns {Promise<object|null>}
+ */
+export async function resolveCouponByCode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return null;
+
+  const direct = coupons.find(
+    c => c.active === true && typeof c.code === 'string' && c.code.toUpperCase() === code
+  );
+  if (direct) return direct;
+
+  const hashed = coupons.filter(c => c.active === true && typeof c.codeHash === 'string');
+  if (!hashed.length) return null;
+
+  const candidateDigest = await sha256Hex(`${COUPON_HASH_SALT}${code}`);
+  return hashed.find(c => c.codeHash === candidateDigest) || null;
+}
+
+/**
+ * Returns the first active featured coupon for storefront display.
  * @returns {object|null}
  */
 export function getFeaturedCoupon() {
-  return coupons.find(c => c.active === true && Number(c.discountPercent) > 0) || null;
+  return coupons.find(c => c.active === true && c.featured === true && Number(c.discountPercent) > 0) || null;
 }
 
 /**

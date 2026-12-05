@@ -20,7 +20,7 @@
  */
 
 import {
-  site, products, coupons, getFeaturedCoupon, calculateCouponDiscount,
+  site, products, getFeaturedCoupon, calculateCouponDiscount, resolveCouponByCode,
   resolveGatewayMode, resolveRazorpayCredentials, findProductBySlug, findProductById,
   resolveDownloadableProducts, isOrderEntitledToProduct
 } from './_shared/config.js';
@@ -55,11 +55,11 @@ function isValidEmail(email) {
   return email.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 }
 
-function applyCouponPricing(product, rawCouponCode) {
+async function applyCouponPricing(product, rawCouponCode) {
   const code = String(rawCouponCode || '').trim().toUpperCase();
   if (!code) return { finalInr: product.priceInr, discountInr: 0, couponApplied: null, couponError: null };
 
-  const match = coupons.find(c => c.active === true && String(c.code || '').toUpperCase() === code);
+  const match = await resolveCouponByCode(code);
   if (!match) return { finalInr: product.priceInr, discountInr: 0, couponApplied: null, couponError: 'Invalid or expired coupon code.' };
 
   const { finalInr, discountInr } = calculateCouponDiscount(product.priceInr, match);
@@ -260,7 +260,7 @@ export async function onRequest(context) {
       const body = await readJsonBody(request);
       const product = findProductBySlug(body.productSlug);
       if (!product) return jsonResponse({ error: 'Product not found.' }, 404);
-      const pricing = applyCouponPricing(product, body.couponCode);
+      const pricing = await applyCouponPricing(product, body.couponCode);
       if (pricing.couponError) return jsonResponse({ error: pricing.couponError }, 400);
       return jsonResponse({
         valid: true, code: pricing.couponApplied,
@@ -295,7 +295,7 @@ export async function onRequest(context) {
       if (!isValidEmail(buyerEmail)) return jsonResponse({ error: 'Please enter a valid email address.' }, 400);
       if (!/^\d{10}$/.test(buyerPhone)) return jsonResponse({ error: 'Please enter a valid 10-digit Indian mobile number.' }, 400);
 
-      const pricing = applyCouponPricing(product, body.couponCode);
+      const pricing = await applyCouponPricing(product, body.couponCode);
       if (pricing.couponError) return jsonResponse({ error: pricing.couponError }, 400);
 
       const localOrderId = `ord_${randomHex(12)}`;
