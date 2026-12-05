@@ -264,6 +264,54 @@ export const products = [
   }
 ].sort((a, b) => a.priceInr - b.priceInr);
 
+export const drawerProducts = [
+  {
+    id: 'aptitude-notes-drive',
+    slug: 'general-aptitude-notes-drive',
+    fileName: 'Aptitude › Quantitative Aptitude (Live Google Drive Folder)',
+    b2ObjectKey: null,
+    driveOnly: true,
+    bonusDriveAccess: true,
+    bonusDriveFolderId: '1g7Tzcx9FejF4wJIy4joYOFkRNDyQR6M1',
+    bonusDriveUrl: 'https://drive.google.com/drive/folders/1g7Tzcx9FejF4wJIy4joYOFkRNDyQR6M1?usp=drive_link',
+    title: 'General Aptitude Complete Notes \u2013 Live Google Drive Access',
+    shortTitle: 'General Aptitude Notes (Google Drive)',
+    navLabel: 'Aptitude Notes',
+    category: 'Updating Period \u00b7 Google Drive Folder',
+    priceInr: 78,
+    pages: '3 Topics Live',
+    sizeLabel: '7.4 MB Live (Updating)',
+    yearRange: 'Updating Period',
+    questionCount: '3 Topics Uploaded · More Coming',
+    coverImage: '/covers/aptitude-notes.svg',
+    publishedDate: 'Actively Updating',
+    badges: ['Updating Period · 3 Topics Live', 'Google Drive Access', 'Instant Email Share', 'Razorpay Secure'],
+    summary: 'Standalone Google Drive access to our handwritten General Aptitude & Quantitative notes — tailored for campus placements, competitive exams, and GATE prep without buying the full ₹99 bundle.',
+    lead: 'Designed for learners who want standalone General Aptitude notes rather than the full ₹99 GATE CSE bundle. Your purchase unlocks reader access to our live-updating Google Drive folder directly on your email.',
+    statusBanner: {
+      badge: 'Updating Process · 3 Topics Live',
+      heading: 'Drive is currently in the Updating Period',
+      message: '3 Quantitative Aptitude PDFs are live in the folder right now while we work on adding upcoming topics:',
+      uploadedTopics: [
+        { title: '1. Ratio & Proportion (Complete Notes)', size: '3 MB', status: 'Uploaded · Live' },
+        { title: '2. Percentage (Complete Notes)', size: '2.4 MB', status: 'Uploaded · Live' },
+        { title: '3. Indices & Surds (Complete Notes)', size: '2 MB', status: 'Uploaded · Live' }
+      ],
+      upcomingNote: 'Further Aptitude topics are in progress — every new PDF added later unlocks automatically on the same Drive link.'
+    },
+    howBuilt: [
+      'Concept-first handwritten explanations written for fast revision across placements, aptitude tests, and GATE.',
+      'Step-by-step solved examples paired with quick formulas and shortcut methods.',
+      'Delivered as live Google Drive reader access on your checkout email so future updates arrive automatically.'
+    ],
+    whatsInside: [
+      'Structured Quantitative & General Aptitude concept sheets with clear visual layouts',
+      'Formula toolkits and worked problems covering key question variations',
+      'Automatic lifetime access to upcoming Aptitude PDFs added to the shared Drive folder'
+    ]
+  }
+];
+
 export const coupons = [
   {
     code: 'GATE2027',
@@ -388,7 +436,7 @@ export function resolveGatewayMode(env) {
  * @returns {object|undefined}
  */
 export function findProductBySlug(slug) {
-  return products.find(p => p.slug === slug);
+  return products.find(p => p.slug === slug) || drawerProducts.find(p => p.slug === slug);
 }
 
 /**
@@ -397,7 +445,7 @@ export function findProductBySlug(slug) {
  * @returns {object|undefined}
  */
 export function findProductById(id) {
-  return products.find(p => p.id === id);
+  return products.find(p => p.id === id) || drawerProducts.find(p => p.id === id);
 }
 
 /**

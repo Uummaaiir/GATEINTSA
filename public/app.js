@@ -167,6 +167,14 @@
         driveLink.textContent = 'Open Bonus Google Drive Folder →';
         actions.appendChild(driveLink);
       }
+    } else if (item.isDriveOnly || (!downloads && item.bonusDriveUrl)) {
+      var driveOnlyLink = document.createElement('a');
+      driveOnlyLink.className = 'btn btn-primary btn-sm';
+      driveOnlyLink.href = item.bonusDriveUrl;
+      driveOnlyLink.target = '_blank';
+      driveOnlyLink.rel = 'noopener noreferrer';
+      driveOnlyLink.textContent = 'Open Google Drive Notes →';
+      actions.appendChild(driveOnlyLink);
     } else {
       var dlLink = document.createElement('a');
       dlLink.className = 'btn btn-primary btn-sm';
@@ -194,6 +202,7 @@
       amountInr: Number(receiptCard.getAttribute('data-amount-inr')),
       downloadUrl: receiptCard.getAttribute('data-download-url'),
       downloads: Array.isArray(parsedDownloads) ? parsedDownloads : null,
+      isDriveOnly: receiptCard.getAttribute('data-drive-only') === 'true',
       bonusDriveUrl: receiptCard.getAttribute('data-bonus-drive-url') || '',
       savedAt: new Date().toISOString()
     });

@@ -143,7 +143,7 @@ export async function verifyDriveFolderMetadata(env, folderIdOverride = '') {
  * @param {{ env: object, email: string, folderId?: string, orderId?: string }} params
  * @returns {Promise<object>}
  */
-export async function grantDriveFolderReaderAccess({ env, email, folderId = '', orderId = '' }) {
+export async function grantDriveFolderReaderAccess({ env, email, folderId = '', orderId = '', productTitle = '' }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const checkedAt = new Date().toISOString();
   const config = resolveDriveConfig(env);
@@ -177,7 +177,7 @@ export async function grantDriveFolderReaderAccess({ env, email, folderId = '', 
         type: 'user',
         role: 'reader',
         emailAddress: cleanEmail,
-        emailMessage: `Thank you for purchasing The Complete Master Book on Gate Saviour (${orderId || 'Verified Order'})! You now have reader access to our Bonus Resources folder on Google Drive.`
+        emailMessage: `Thank you for your purchase (${productTitle || 'Gate Saviour'}, Order ${orderId || 'Verified Order'})! You now have reader access to our continuously updated General Aptitude Notes folder on Google Drive.`
       })
     });
 

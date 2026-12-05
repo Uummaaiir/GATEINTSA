@@ -2,7 +2,7 @@
  * HTML template rendering for Cloudflare Pages Functions.
  */
 
-import { products as catalogProducts, getFeaturedCoupon, calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
+import { products as catalogProducts, drawerProducts, getFeaturedCoupon, calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -99,8 +99,7 @@ function renderLayout({
           </a>
         </div>` : '');
 
-  const { orderedAll: drawerBooks } = orderStorefrontProducts(catalogProducts);
-  const drawerBooksHtml = drawerBooks.map(item => {
+  function renderDrawerProductLink(item) {
     const deal = featuredCoupon ? calculateCouponDiscount(item.priceInr, featuredCoupon) : null;
     const href = featuredCoupon
       ? `/p/${escapeHtml(item.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
@@ -108,10 +107,25 @@ function renderLayout({
     const priceDisplay = deal ? formatInr(deal.finalInr) : formatInr(item.priceInr);
     return `
       <a href="${href}" class="drawer-book-link">
-        <span class="drawer-book-name">${escapeHtml(item.shortTitle)}</span>
+        <span class="drawer-book-meta">
+          <span class="drawer-book-name">${escapeHtml(item.shortTitle)}</span>
+          ${item.driveOnly ? `<span class="drawer-book-sub">Updating Period · 3 Topics Live</span>` : ''}
+        </span>
         <span class="drawer-book-price">${priceDisplay}</span>
       </a>`;
+  }
+
+  const desktopDriveLinksHtml = drawerProducts.map(item => {
+    const href = featuredCoupon
+      ? `/p/${escapeHtml(item.slug)}?coupon=${encodeURIComponent(featuredCoupon.code)}`
+      : `/p/${escapeHtml(item.slug)}`;
+    const isActive = activeNav === 'drive-notes' && currentPath.startsWith(`/p/${item.slug}`);
+    return `<a href="${href}" class="nav-link ${isActive ? 'is-active' : ''}">${escapeHtml(item.navLabel || item.shortTitle)}</a>`;
   }).join('');
+
+  const { orderedAll: drawerBooks } = orderStorefrontProducts(catalogProducts);
+  const drawerBooksHtml = drawerBooks.map(renderDrawerProductLink).join('');
+  const drawerNotesHtml = drawerProducts.map(renderDrawerProductLink).join('');
 
   return `<!DOCTYPE html>
 <html lang="en" data-theme="dark">
@@ -121,7 +135,7 @@ function renderLayout({
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=21" />
+  <link rel="stylesheet" href="/styles.css?v=23" />
   ${extraHead}
 </head>
 <body>
@@ -142,6 +156,7 @@ function renderLayout({
       <div class="topbar-actions">
         <nav class="topnav desktop-only" aria-label="Primary navigation">
           <a href="/" class="nav-link ${activeNav === 'catalog' ? 'is-active' : ''}">Catalog</a>
+          ${desktopDriveLinksHtml}
           <a href="/library" class="nav-link ${activeNav === 'library' ? 'is-active' : ''}">My Purchases</a>
           <a href="/contact" class="nav-link ${activeNav === 'contact' ? 'is-active' : ''}">Support</a>
         </nav>
@@ -165,7 +180,7 @@ function renderLayout({
           <span class="theme-label-light">Light</span>
           <span class="theme-label-dark">Dark</span>
         </button>
-        <button type="button" id="drawer-open-btn" class="icon-btn drawer-trigger mobile-only" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer" title="Menu">
+        <button type="button" id="drawer-open-btn" class="icon-btn drawer-trigger" aria-label="Open menu drawer" aria-expanded="false" aria-controls="nav-drawer" title="Menu &amp; Topic Notes">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"/>
             <line x1="4" y1="12" x2="20" y2="12"/>
@@ -210,6 +225,11 @@ function renderLayout({
           <span class="drawer-label">GATE CSE 2027 Editions</span>
           ${drawerBooksHtml}
         </div>
+        ${drawerNotesHtml ? `
+        <div class="drawer-group">
+          <span class="drawer-label">Topic Notes · Google Drive</span>
+          ${drawerNotesHtml}
+        </div>` : ''}
 
         ${featuredCoupon ? `
         <div class="drawer-promo-box">
@@ -280,7 +300,7 @@ function renderLayout({
     </div>
   </footer>
 
-  <script src="/app.js?v=11" defer></script>
+  <script src="/app.js?v=12" defer></script>
 </body>
 </html>`;
 }
@@ -694,6 +714,11 @@ export function renderProductPage({
       <span aria-hidden="true">/</span>
       <span>${escapeHtml(product.shortTitle)}</span>
     </nav>
+    ${product.driveOnly ? `
+    <div class="drive-headline-banner" role="region" aria-label="One-time email access headline">
+      <span class="drive-headline-pill">ONE-TIME PAYMENT · SAME EMAIL ACCESS</span>
+      <p class="drive-headline-title">Pay one time via your email &amp; use that same email every time to access the resources.</p>
+    </div>` : ''}
 
     <div class="product-layout">
       <div class="product-main">
@@ -734,6 +759,29 @@ export function renderProductPage({
           </div>
         </div>
 
+        ${product.statusBanner ? `
+        <section class="card content-card drive-status-card" aria-labelledby="drive-status-heading">
+          <div class="drive-status-head">
+            <span class="drive-status-pill">${escapeHtml(product.statusBanner.badge)}</span>
+            <h2 id="drive-status-heading">${escapeHtml(product.statusBanner.heading)}</h2>
+          </div>
+          <p class="lead-copy">${escapeHtml(product.statusBanner.message)}</p>
+          <div class="drive-topic-list">
+            ${(product.statusBanner.uploadedTopics || []).map(topic => `
+            <div class="drive-topic-row">
+              <div class="drive-topic-name">
+                <span class="drive-check-dot" aria-hidden="true">✓</span>
+                <strong>${escapeHtml(topic.title)}</strong>
+              </div>
+              <div class="drive-topic-meta">
+                <span>${escapeHtml(topic.size)}</span>
+                <span class="drive-topic-badge">${escapeHtml(topic.status)}</span>
+              </div>
+            </div>`).join('')}
+          </div>
+          <p class="drive-upcoming-note"><strong>Actively Updating:</strong> ${escapeHtml(product.statusBanner.upcomingNote)}</p>
+        </section>` : ''}
+
         ${previewPages.length ? `
         <section class="card content-card preview-showcase-card" aria-labelledby="preview-heading">
           <div class="preview-section-head">
@@ -753,7 +801,7 @@ export function renderProductPage({
         </section>` : ''}
 
         <section class="card content-card">
-          <h2>About this PDF</h2>
+          <h2>${product.driveOnly ? 'About this Google Drive Resource' : 'About this PDF'}</h2>
           <p class="lead-copy">${escapeHtml(product.lead)}</p>
           <h3>How this resource is structured</h3>
           <ul class="clean-list">${howBuiltHtml}</ul>
@@ -771,31 +819,46 @@ export function renderProductPage({
 
         <section class="card content-card">
           <h2>What you get</h2>
+          ${product.driveOnly ? `
+          <ul class="feature-check-list">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Instant Google Drive folder access shared directly to your entered Gmail / Google email</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Continuously updated resource — new Aptitude topic notes uploaded later unlock automatically</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Secure INR checkout via Razorpay (UPI, Debit/Credit Card, Netbanking, Wallets)</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Open anytime via Google Drive or re-access your Drive link from My Purchases</span></li>
+          </ul>` : `
           <ul class="feature-check-list">
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Instant verified access immediately after payment confirmation</span></li>
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Direct PDF file download to your computer, tablet, or mobile device</span></li>
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Secure INR checkout via Razorpay (UPI, Debit/Credit Card, Netbanking, Wallets)</span></li>
             ${previewPages.length ? `<li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Scannable QR code on every question</strong> linking directly to step-by-step peer &amp; community solutions</span></li>` : ''}
             <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Re-download anytime using your registered email and phone in My Purchases</span></li>
-          </ul>
+          </ul>`}
         </section>
 
         <section class="card content-card">
-          <h2>${includedFiles.length > 1 ? `Included files (${includedFiles.length} PDFs)` : 'Included file'}</h2>
+          <h2>${product.driveOnly ? 'Included access' : (includedFiles.length > 1 ? `Included files (${includedFiles.length} PDFs)` : 'Included file')}</h2>
           <div class="file-list">
-            ${includedFilesHtml}
+            ${product.driveOnly ? `
+            <div class="file-row">
+              <div class="file-icon" aria-hidden="true">DRIVE</div>
+              <div class="file-info">
+                <strong>${escapeHtml(product.shortTitle)}</strong>
+                <span>${escapeHtml(product.fileName)} · 3 topics uploaded so far</span>
+              </div>
+              <span class="file-size-badge">Updating Period</span>
+            </div>` : includedFilesHtml}
           </div>
         </section>
 
         <section class="card content-card">
           <h2>Details</h2>
           <dl class="details-list">
-            <div class="detail-item"><dt>Format</dt><dd>${includedFiles.length > 1 ? `${includedFiles.length} PDFs` : '1 PDF'} (${escapeHtml(product.pages)} pages)</dd></div>
+            <div class="detail-item"><dt>Format</dt><dd>${product.driveOnly ? 'Live Google Drive Folder (Updated Topic PDFs)' : `${includedFiles.length > 1 ? `${includedFiles.length} PDFs` : '1 PDF'} (${escapeHtml(product.pages)} pages)`}</dd></div>
             <div class="detail-item"><dt>Language</dt><dd>${escapeHtml(site.language)}</dd></div>
             <div class="detail-item"><dt>Size</dt><dd>${escapeHtml(product.sizeLabel)}</dd></div>
             <div class="detail-item"><dt>Coverage</dt><dd>${escapeHtml(product.yearRange)} · ${escapeHtml(product.questionCount)}</dd></div>
-            <div class="detail-item"><dt>Delivery</dt><dd>${escapeHtml(site.deliverySummary)}</dd></div>
-            <div class="detail-item"><dt>Access</dt><dd>${escapeHtml(site.accessSummary)}</dd></div>
+            <div class="detail-item"><dt>Delivery</dt><dd>${product.driveOnly ? 'Instant Google Drive access to your entered email' : escapeHtml(site.deliverySummary)}</dd></div>
+            <div class="detail-item"><dt>Access</dt><dd>${product.driveOnly ? 'Ongoing updates included on your Google account' : escapeHtml(site.accessSummary)}</dd></div>
             <div class="detail-item"><dt>Published by</dt><dd>${escapeHtml(site.sellerName)}</dd></div>
             <div class="detail-item"><dt>Updated</dt><dd>${escapeHtml(product.publishedDate || site.publishedDate)}</dd></div>
           </dl>
@@ -810,7 +873,7 @@ export function renderProductPage({
              data-gateway-mode="${escapeHtml(gatewayMode)}"
              data-razorpay-enabled="${razorpayEnabled ? 'true' : 'false'}"
              data-razorpay-key="${escapeHtml(razorpayKeyId)}">
-          <div class="checkout-eyebrow">ONE-TIME PRICE · INSTANT ACCESS</div>
+          <div class="checkout-eyebrow">${product.driveOnly ? 'PAY ONCE VIA EMAIL · USE SAME EMAIL EVERY TIME' : 'ONE-TIME PRICE · INSTANT ACCESS'}</div>
           <div class="checkout-product-title">${escapeHtml(product.shortTitle)}</div>
           <div class="checkout-price-row">
             <div class="checkout-price-display">
@@ -818,7 +881,7 @@ export function renderProductPage({
               <span class="old-price is-hidden" id="old-price-display">${formatInr(product.priceInr)}</span>
               <span class="price-off-tag is-hidden" id="discount-badge-display"></span>
             </div>
-            <span class="downloadable-pill">Downloadable</span>
+            <span class="downloadable-pill">${product.driveOnly ? 'Google Drive' : 'Downloadable'}</span>
           </div>
 
           ${modeNoticeHtml}
@@ -837,7 +900,7 @@ export function renderProductPage({
 
           <form id="checkout-form" novalidate>
             <div class="field-group">
-              <label for="buyer-email">Email <span class="label-hint">${product.bonusDriveAccess ? '(PDF receipt &amp; Bonus Google Drive access)' : '(where receipt &amp; PDF link are linked)'}</span></label>
+              <label for="buyer-email">Email <span class="label-hint">${product.bonusDriveAccess ? (product.driveOnly ? '(required for Google Drive access)' : '(PDF receipt &amp; Bonus Google Drive access)') : '(where receipt &amp; PDF link are linked)'}</span></label>
               <input id="buyer-email" name="email" type="email" autocomplete="email" placeholder="${product.bonusDriveAccess ? 'your-gmail@gmail.com' : 'you@email.com'}" value="${currentUser ? escapeHtml(currentUser.email) : ''}" required />
               ${currentUser ? `<p class="signed-in-hint">Signed in as <strong>${escapeHtml(currentUser.email)}</strong> — synced across devices</p>` : ''}
               ${product.bonusDriveAccess ? `
@@ -848,7 +911,9 @@ export function renderProductPage({
                   <line x1="12" y1="17" x2="12.01" y2="17"/>
                 </svg>
                 <div>
-                  <strong>Use your correct Google / Gmail email:</strong> Extra bonus Google Drive resources will be shared directly to this email after payment.
+                  ${product.driveOnly
+                    ? '<strong>Use your correct Google / Gmail email:</strong> Drive is in its <strong>updating period</strong> (new topics added continuously). Access is granted directly to this email after payment.'
+                    : '<strong>Use your correct Google / Gmail email:</strong> Extra bonus Google Drive resources will be shared directly to this email after payment.'}
                 </div>
               </div>` : ''}
             </div>
@@ -965,7 +1030,7 @@ export function renderProductPage({
   return renderLayout({
     title: `${product.shortTitle} · ${site.brandName}`,
     description: product.summary,
-    site, bodyHtml, activeNav: 'catalog',
+    site, bodyHtml, activeNav: product.driveOnly ? 'drive-notes' : 'catalog',
     extraHead: razorpayScript,
     currentUser, googleAuthEnabled, currentPath
   });
@@ -978,15 +1043,18 @@ export function renderOrderReceiptPage({
   const paidDate = order.paidAt
     ? new Date(order.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
     : 'Confirmed';
-  const filesToDownload = Array.isArray(downloadItems) && downloadItems.length > 0
-    ? downloadItems
-    : [{
-        shortTitle: product.shortTitle,
-        fileName: product.fileName,
-        pages: product.pages,
-        sizeLabel: product.sizeLabel,
-        downloadUrl
-      }];
+  const isDriveOnly = Boolean(product.driveOnly);
+  const filesToDownload = isDriveOnly
+    ? []
+    : (Array.isArray(downloadItems) && downloadItems.length > 0
+        ? downloadItems
+        : [{
+            shortTitle: product.shortTitle,
+            fileName: product.fileName,
+            pages: product.pages,
+            sizeLabel: product.sizeLabel,
+            downloadUrl
+          }]);
   const isMulti = filesToDownload.length > 1;
   const downloadBoxesHtml = filesToDownload.map((item, idx) => `
       <div class="download-box">
@@ -1004,15 +1072,17 @@ export function renderOrderReceiptPage({
       <div class="bonus-drive-box">
         <div class="bonus-drive-info">
           <div class="bonus-drive-head">
-            <strong>Bonus Resources · Google Drive</strong>
+            <strong>${isDriveOnly ? 'General Aptitude Notes · Google Drive' : 'Bonus Resources · Google Drive'}</strong>
             <span class="bonus-drive-badge ${driveGranted ? 'is-granted' : 'is-pending'}">${driveGranted ? 'Access Granted' : 'Drive Link'}</span>
           </div>
-          <p class="bonus-drive-desc">Extra bonus study materials updated here over time — access is linked directly to your Google email.</p>
+          <p class="bonus-drive-desc">${isDriveOnly
+            ? 'Drive is in its updating period — 3 Quantitative Aptitude topics are live now (Ratio &amp; Proportion, Percentage, Indices &amp; Surds) with more topics being uploaded continuously.'
+            : 'Extra bonus study materials (currently updating Quantitative Aptitude notes live on Drive) — access is linked directly to your Google email.'}</p>
           <p class="bonus-drive-email">${driveGranted
             ? `Reader access automatically granted to <code>${escapeHtml(order.buyerEmail)}</code>.`
             : `Access queued for <code>${escapeHtml(order.buyerEmail)}</code>. If opening asks for permission, ensure you are signed in with this Google account or contact <a href="/contact" class="text-link">Support</a> with your Order ID.`}</p>
         </div>
-        <a href="${escapeHtml(product.bonusDriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Open Bonus Google Drive →</a>
+        <a href="${escapeHtml(product.bonusDriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">${isDriveOnly ? 'Open Aptitude Notes on Drive →' : 'Open Bonus Google Drive →'}</a>
       </div>` : '';
 
   const bodyHtml = `
@@ -1023,17 +1093,18 @@ export function renderOrderReceiptPage({
          data-amount-inr="${escapeHtml(order.amountInr)}"
          data-download-url="${escapeHtml(filesToDownload[0]?.downloadUrl || downloadUrl)}"
          data-downloads="${escapeHtml(JSON.stringify(filesToDownload))}"
+         data-drive-only="${isDriveOnly ? 'true' : 'false'}"
          data-bonus-drive-url="${hasDriveBonus ? escapeHtml(product.bonusDriveUrl) : ''}">
       <div class="receipt-status-bar">
         <span class="status-badge">Payment Verified</span>
         <span class="receipt-id">Order ${escapeHtml(order.id)}</span>
       </div>
-      <h1>${isMulti ? `Your ${filesToDownload.length} PDFs are ready to download` : 'Your PDF is ready to download'}</h1>
-      <p class="lead-copy">Thank you for purchasing <strong>${escapeHtml(product.title)}</strong>. Save ${isMulti ? 'all PDF files' : 'the PDF file'} to your device below, or access ${isMulti ? 'them' : 'it'} later anytime from <a href="/library" class="text-link">My Purchases</a>.</p>
+      <h1>${isDriveOnly ? 'Your Google Drive access is ready' : (isMulti ? `Your ${filesToDownload.length} PDFs are ready to download` : 'Your PDF is ready to download')}</h1>
+      <p class="lead-copy">${isDriveOnly
+        ? `Thank you for purchasing <strong>${escapeHtml(product.title)}</strong>. Open the shared Google Drive folder below anytime using your email <code>${escapeHtml(order.buyerEmail)}</code>.`
+        : `Thank you for purchasing <strong>${escapeHtml(product.title)}</strong>. Save ${isMulti ? 'all PDF files' : 'the PDF file'} to your device below, or access ${isMulti ? 'them' : 'it'} later anytime from <a href="/library" class="text-link">My Purchases</a>.`}</p>
 
-      <div class="download-list">
-        ${downloadBoxesHtml}
-      </div>
+      ${downloadBoxesHtml ? `<div class="download-list">${downloadBoxesHtml}</div>` : ''}
       ${bonusDriveHtml}
 
       <dl class="details-list">
@@ -1075,7 +1146,9 @@ export function renderLibraryPage({
           ).join('')}
           ${item.bonusDriveUrl ? `<a href="${escapeHtml(item.bonusDriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Bonus Google Drive Folder →</a>` : ''}
         </div>`
-      : `<div><a href="${escapeHtml(dls[0]?.downloadUrl || item.downloadUrl)}" class="btn btn-primary btn-sm">Download PDF</a></div>`;
+      : ((item.isDriveOnly || dls.length === 0) && item.bonusDriveUrl
+          ? `<div><a href="${escapeHtml(item.bonusDriveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Google Drive Notes →</a></div>`
+          : `<div><a href="${escapeHtml(dls[0]?.downloadUrl || item.downloadUrl)}" class="btn btn-primary btn-sm">Download PDF</a></div>`);
     return `
       <div class="purchase-result-row ${isBundle ? 'is-bundle' : ''}">
         <div>

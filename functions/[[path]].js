@@ -52,6 +52,7 @@ const STATIC_MIME_MAP = new Map([
   ['/covers/engineering-maths.svg', 'image/svg+xml'],
   ['/covers/general-aptitude.svg', 'image/svg+xml'],
   ['/covers/priority-tables.svg', 'image/svg+xml'],
+  ['/covers/aptitude-notes.svg', 'image/svg+xml'],
   ...PREVIEW_BOOKS.flatMap(book =>
     [1, 2, 3, 4].map(n => [`/previews/${book}/page-${n}.jpg`, 'image/jpeg'])
   )
@@ -82,7 +83,8 @@ async function maybeGrantBonusDriveAccess(env, kv, order) {
     env,
     email: order.buyerEmail,
     folderId: product.bonusDriveFolderId,
-    orderId: order.id
+    orderId: order.id,
+    productTitle: product.shortTitle
   });
   const updated = await setOrderDriveAccess(kv, order.id, driveResult);
   return updated || { ...order, driveAccess: driveResult };
@@ -141,6 +143,7 @@ async function enrichPaidOrders(signingSecret, orders) {
       receiptUrl,
       downloadUrl: downloadItems[0]?.downloadUrl || '',
       downloads: downloadItems,
+      isDriveOnly: Boolean(product.driveOnly),
       bonusDriveUrl: product.bonusDriveAccess ? product.bonusDriveUrl : '',
       driveAccess: product.bonusDriveAccess ? (ord.driveAccess || null) : null
     });
