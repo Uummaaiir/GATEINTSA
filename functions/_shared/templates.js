@@ -2,7 +2,7 @@
  * HTML template rendering for Cloudflare Pages Functions.
  */
 
-import { products as catalogProducts, drawerProducts, getFeaturedCoupon, calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
+import { drawerProducts, getFeaturedCoupon, calculateCouponDiscount, resolveDownloadableProducts } from './config.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -123,8 +123,6 @@ function renderLayout({
     return `<a href="${href}" class="nav-link ${isActive ? 'is-active' : ''}">${escapeHtml(item.navLabel || item.shortTitle)}</a>`;
   }).join('');
 
-  const { orderedAll: drawerBooks } = orderStorefrontProducts(catalogProducts);
-  const drawerBooksHtml = drawerBooks.map(renderDrawerProductLink).join('');
   const drawerNotesHtml = drawerProducts.map(renderDrawerProductLink).join('');
 
   return `<!DOCTYPE html>
@@ -221,25 +219,10 @@ function renderLayout({
           <a href="/contact" class="drawer-link ${activeNav === 'contact' ? 'is-active' : ''}">Support &amp; Help</a>
         </div>
 
-        <div class="drawer-group">
-          <span class="drawer-label">GATE CSE 2027 Editions</span>
-          ${drawerBooksHtml}
-        </div>
         ${drawerNotesHtml ? `
         <div class="drawer-group">
           <span class="drawer-label">Topic Notes · Google Drive</span>
           ${drawerNotesHtml}
-        </div>` : ''}
-
-        ${featuredCoupon ? `
-        <div class="drawer-promo-box">
-          <div class="drawer-promo-copy">
-            <span class="promo-badge">${featuredCoupon.discountPercent}% OFF</span>
-            <span>Use code <code>${escapeHtml(featuredCoupon.code)}</code></span>
-          </div>
-          <button type="button" class="promo-copy-btn" data-copy-coupon="${escapeHtml(featuredCoupon.code)}">
-            <span class="promo-copy-label">Copy ${escapeHtml(featuredCoupon.code)}</span>
-          </button>
         </div>` : ''}
 
         <div class="drawer-group">
