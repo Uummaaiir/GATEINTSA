@@ -12,6 +12,7 @@ export const site = {
   currencySymbol: '₹',
   maxPriceInr: 236,
   supportEmail: 'gateinstasupport@gmail.com',
+  supportPhone: '9004502300',
   publishedDate: '29 November 2026',
   language: 'English',
   deliverySummary: 'Download to your device, instantly after payment',

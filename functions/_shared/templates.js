@@ -133,7 +133,7 @@ function renderLayout({
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=23" />
+  <link rel="stylesheet" href="/styles.css?v=24" />
   ${extraHead}
 </head>
 <body>
@@ -1089,6 +1089,14 @@ export function renderOrderReceiptPage({
 
       ${downloadBoxesHtml ? `<div class="download-list">${downloadBoxesHtml}</div>` : ''}
       ${bonusDriveHtml}
+      ${site.supportPhone ? `
+      <div class="receipt-help-note">
+        <div class="receipt-help-copy">
+          <strong>Need help with your download?</strong>
+          <span>If you have any trouble ${isDriveOnly ? 'accessing your resources' : 'downloading your PDF'}, feel free to call or message us anytime at <a href="tel:+91${escapeHtml(site.supportPhone)}" class="text-link"><strong>+91 ${escapeHtml(site.supportPhone)}</strong></a>.</span>
+        </div>
+        <a href="tel:+91${escapeHtml(site.supportPhone)}" class="btn btn-outline btn-sm">Call ${escapeHtml(site.supportPhone)}</a>
+      </div>` : ''}
 
       <dl class="details-list">
         <div class="detail-item"><dt>Order ID</dt><dd><code>${escapeHtml(order.id)}</code></dd></div>
@@ -1261,6 +1269,7 @@ export function renderPolicyPage({
         <dl class="details-list">
           <div class="detail-item"><dt>Publisher</dt><dd>${escapeHtml(site.sellerName)}</dd></div>
           <div class="detail-item"><dt>Support Email</dt><dd><a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></dd></div>
+          ${site.supportPhone ? `<div class="detail-item"><dt>Support Phone</dt><dd><a href="tel:+91${escapeHtml(site.supportPhone)}" class="text-link">+91 ${escapeHtml(site.supportPhone)}</a></dd></div>` : ''}
           <div class="detail-item"><dt>Order Lookup</dt><dd><a href="/library" class="text-link">Open My Purchases</a></dd></div>
           <div class="detail-item"><dt>Response Window</dt><dd>Within 24 business hours (Mon–Sat, IST)</dd></div>
         </dl>`
