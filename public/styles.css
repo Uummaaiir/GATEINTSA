@@ -3296,6 +3296,18 @@ body.modal-open {
   flex-shrink: 0;
 }
 
+#recent-browser-purchases .receipt-help-note {
+  margin: 16px 0 0;
+}
+
+#recent-browser-purchases:not(.is-hidden) + .library-fallback-help {
+  display: none;
+}
+
+.library-fallback-help .receipt-help-note {
+  margin: 0;
+}
+
 /* Desktop + Mobile Drawer Trigger & Topic Notes Status */
 .drawer-trigger {
   width: 34px;

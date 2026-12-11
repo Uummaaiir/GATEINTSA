@@ -133,7 +133,7 @@ function renderLayout({
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=24" />
+  <link rel="stylesheet" href="/styles.css?v=25" />
   ${extraHead}
 </head>
 <body>
@@ -1019,6 +1019,21 @@ export function renderProductPage({
   });
 }
 
+function renderWhatsappSupportNote(site, isDriveOnly = false) {
+  if (!site.supportPhone) return '';
+  const phone = escapeHtml(site.supportPhone);
+  const waHref = `https://wa.me/91${phone}?text=Hii`;
+  const actionLabel = isDriveOnly ? 'access your resources' : 'download your PDF';
+  return `
+      <div class="receipt-help-note">
+        <div class="receipt-help-copy">
+          <strong>Need help with your download?</strong>
+          <span>If you are unable to ${actionLabel}, send <strong>&ldquo;Hii&rdquo;</strong> on WhatsApp to <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="text-link"><strong>+91 ${phone}</strong></a> along with a screenshot of your payment proof (WhatsApp call preferred).</span>
+        </div>
+        <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">WhatsApp ${phone}</a>
+      </div>`;
+}
+
 export function renderOrderReceiptPage({
   site, order, product, downloadUrl, downloadItems = [],
   currentUser = null, googleAuthEnabled = false, currentPath = '/'
@@ -1089,14 +1104,7 @@ export function renderOrderReceiptPage({
 
       ${downloadBoxesHtml ? `<div class="download-list">${downloadBoxesHtml}</div>` : ''}
       ${bonusDriveHtml}
-      ${site.supportPhone ? `
-      <div class="receipt-help-note">
-        <div class="receipt-help-copy">
-          <strong>Need help with your download?</strong>
-          <span>If you are unable to ${isDriveOnly ? 'access your resources' : 'download your PDF'}, send <strong>&ldquo;Hii&rdquo;</strong> on WhatsApp to <a href="https://wa.me/91${escapeHtml(site.supportPhone)}?text=Hii" target="_blank" rel="noopener noreferrer" class="text-link"><strong>+91 ${escapeHtml(site.supportPhone)}</strong></a> along with a screenshot of your payment proof (WhatsApp call preferred).</span>
-        </div>
-        <a href="https://wa.me/91${escapeHtml(site.supportPhone)}?text=Hii" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">WhatsApp ${escapeHtml(site.supportPhone)}</a>
-      </div>` : ''}
+      ${renderWhatsappSupportNote(site, isDriveOnly)}
 
       <dl class="details-list">
         <div class="detail-item"><dt>Order ID</dt><dd><code>${escapeHtml(order.id)}</code></dd></div>
@@ -1213,6 +1221,10 @@ export function renderLibraryPage({
     <div class="card content-card is-hidden" id="recent-browser-purchases">
       <h2>Recent Purchases on This Device</h2>
       <div id="recent-purchases-list" class="lookup-results"></div>
+      ${renderWhatsappSupportNote(site, false)}
+    </div>
+    <div class="library-fallback-help">
+      ${renderWhatsappSupportNote(site, false)}
     </div>
   </div>`;
 
