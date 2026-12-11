@@ -133,7 +133,7 @@ function renderLayout({
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=25" />
+  <link rel="stylesheet" href="/styles.css?v=26" />
   ${extraHead}
 </head>
 <body>
@@ -1019,18 +1019,19 @@ export function renderProductPage({
   });
 }
 
-function renderWhatsappSupportNote(site, isDriveOnly = false) {
-  if (!site.supportPhone) return '';
-  const phone = escapeHtml(site.supportPhone);
-  const waHref = `https://wa.me/91${phone}?text=Hii`;
+function renderEmailSupportNote(site, isDriveOnly = false) {
+  if (!site.supportEmail) return '';
+  const email = escapeHtml(site.supportEmail);
+  const subject = encodeURIComponent(`${site.brandName} — Download Assistance`);
+  const mailHref = `mailto:${email}?subject=${subject}`;
   const actionLabel = isDriveOnly ? 'access your resources' : 'download your PDF';
   return `
       <div class="receipt-help-note">
         <div class="receipt-help-copy">
           <strong>Need help with your download?</strong>
-          <span>If you are unable to ${actionLabel}, send <strong>&ldquo;Hii&rdquo;</strong> on WhatsApp to <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="text-link"><strong>+91 ${phone}</strong></a> along with a screenshot of your payment proof (WhatsApp call preferred).</span>
+          <span>If you are unable to ${actionLabel}, email us at <a href="${mailHref}" class="text-link"><strong>${email}</strong></a> with your Order ID or payment screenshot.</span>
         </div>
-        <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">WhatsApp ${phone}</a>
+        <a href="${mailHref}" class="btn btn-outline btn-sm">Email Support</a>
       </div>`;
 }
 
@@ -1104,7 +1105,7 @@ export function renderOrderReceiptPage({
 
       ${downloadBoxesHtml ? `<div class="download-list">${downloadBoxesHtml}</div>` : ''}
       ${bonusDriveHtml}
-      ${renderWhatsappSupportNote(site, isDriveOnly)}
+      ${renderEmailSupportNote(site, isDriveOnly)}
 
       <dl class="details-list">
         <div class="detail-item"><dt>Order ID</dt><dd><code>${escapeHtml(order.id)}</code></dd></div>
@@ -1221,10 +1222,10 @@ export function renderLibraryPage({
     <div class="card content-card is-hidden" id="recent-browser-purchases">
       <h2>Recent Purchases on This Device</h2>
       <div id="recent-purchases-list" class="lookup-results"></div>
-      ${renderWhatsappSupportNote(site, false)}
+      ${renderEmailSupportNote(site, false)}
     </div>
     <div class="library-fallback-help">
-      ${renderWhatsappSupportNote(site, false)}
+      ${renderEmailSupportNote(site, false)}
     </div>
   </div>`;
 
@@ -1281,7 +1282,6 @@ export function renderPolicyPage({
         <dl class="details-list">
           <div class="detail-item"><dt>Publisher</dt><dd>${escapeHtml(site.sellerName)}</dd></div>
           <div class="detail-item"><dt>Support Email</dt><dd><a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></dd></div>
-          ${site.supportPhone ? `<div class="detail-item"><dt>WhatsApp Support</dt><dd><a href="https://wa.me/91${escapeHtml(site.supportPhone)}?text=Hii" target="_blank" rel="noopener noreferrer" class="text-link">+91 ${escapeHtml(site.supportPhone)}</a> (send &ldquo;Hii&rdquo; with payment screenshot · WhatsApp call preferred)</dd></div>` : ''}
           <div class="detail-item"><dt>Order Lookup</dt><dd><a href="/library" class="text-link">Open My Purchases</a></dd></div>
           <div class="detail-item"><dt>Response Window</dt><dd>Within 24 business hours (Mon–Sat, IST)</dd></div>
         </dl>`

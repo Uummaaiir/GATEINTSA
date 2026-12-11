@@ -3297,7 +3297,7 @@ body.modal-open {
 }
 
 #recent-browser-purchases .receipt-help-note {
-  margin: 16px 0 0;
+  margin: 18px 0 0;
 }
 
 #recent-browser-purchases:not(.is-hidden) + .library-fallback-help {
@@ -3305,7 +3305,7 @@ body.modal-open {
 }
 
 .library-fallback-help .receipt-help-note {
-  margin: 0;
+  margin: 20px 0 0;
 }
 
 /* Desktop + Mobile Drawer Trigger & Topic Notes Status */
