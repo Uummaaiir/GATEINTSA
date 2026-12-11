@@ -1093,9 +1093,9 @@ export function renderOrderReceiptPage({
       <div class="receipt-help-note">
         <div class="receipt-help-copy">
           <strong>Need help with your download?</strong>
-          <span>If you have any trouble ${isDriveOnly ? 'accessing your resources' : 'downloading your PDF'}, feel free to call or message us anytime at <a href="tel:+91${escapeHtml(site.supportPhone)}" class="text-link"><strong>+91 ${escapeHtml(site.supportPhone)}</strong></a>.</span>
+          <span>If you are unable to ${isDriveOnly ? 'access your resources' : 'download your PDF'}, send <strong>&ldquo;Hii&rdquo;</strong> on WhatsApp to <a href="https://wa.me/91${escapeHtml(site.supportPhone)}?text=Hii" target="_blank" rel="noopener noreferrer" class="text-link"><strong>+91 ${escapeHtml(site.supportPhone)}</strong></a> along with a screenshot of your payment proof (WhatsApp call preferred).</span>
         </div>
-        <a href="tel:+91${escapeHtml(site.supportPhone)}" class="btn btn-outline btn-sm">Call ${escapeHtml(site.supportPhone)}</a>
+        <a href="https://wa.me/91${escapeHtml(site.supportPhone)}?text=Hii" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">WhatsApp ${escapeHtml(site.supportPhone)}</a>
       </div>` : ''}
 
       <dl class="details-list">
@@ -1269,7 +1269,7 @@ export function renderPolicyPage({
         <dl class="details-list">
           <div class="detail-item"><dt>Publisher</dt><dd>${escapeHtml(site.sellerName)}</dd></div>
           <div class="detail-item"><dt>Support Email</dt><dd><a href="mailto:${escapeHtml(site.supportEmail)}" class="text-link">${escapeHtml(site.supportEmail)}</a></dd></div>
-          ${site.supportPhone ? `<div class="detail-item"><dt>Support Phone</dt><dd><a href="tel:+91${escapeHtml(site.supportPhone)}" class="text-link">+91 ${escapeHtml(site.supportPhone)}</a></dd></div>` : ''}
+          ${site.supportPhone ? `<div class="detail-item"><dt>WhatsApp Support</dt><dd><a href="https://wa.me/91${escapeHtml(site.supportPhone)}?text=Hii" target="_blank" rel="noopener noreferrer" class="text-link">+91 ${escapeHtml(site.supportPhone)}</a> (send &ldquo;Hii&rdquo; with payment screenshot · WhatsApp call preferred)</dd></div>` : ''}
           <div class="detail-item"><dt>Order Lookup</dt><dd><a href="/library" class="text-link">Open My Purchases</a></dd></div>
           <div class="detail-item"><dt>Response Window</dt><dd>Within 24 business hours (Mon–Sat, IST)</dd></div>
         </dl>`
