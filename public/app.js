@@ -656,6 +656,125 @@
       });
     }
 
+    var clearRecentBtn = document.getElementById('clear-recent-purchases-btn');
+    var clearAccountBtn = document.getElementById('clear-account-purchases-btn');
+    var accountWrap = document.getElementById('account-purchases-wrap');
+    var confirmModal = document.getElementById('confirm-clear-modal');
+    var confirmMsg = document.getElementById('confirm-clear-message');
+    var confirmErr = document.getElementById('confirm-clear-error');
+    var confirmYesBtn = document.getElementById('confirm-clear-yes');
+    var confirmCancelBtn = document.getElementById('confirm-clear-cancel');
+    var confirmCloseBtn = document.getElementById('confirm-clear-close');
+    var pendingClearScope = '';
+
+    function closeConfirmModal() {
+      if (!confirmModal) return;
+      confirmModal.classList.add('is-hidden');
+      document.body.classList.remove('modal-open');
+      pendingClearScope = '';
+      if (confirmErr) {
+        confirmErr.classList.add('is-hidden');
+        confirmErr.textContent = '';
+      }
+      if (confirmYesBtn) {
+        confirmYesBtn.disabled = false;
+        confirmYesBtn.textContent = 'Yes, Clear';
+      }
+    }
+
+    function openConfirmModal(scope) {
+      if (!confirmModal) return;
+      pendingClearScope = scope;
+      if (confirmErr) {
+        confirmErr.classList.add('is-hidden');
+        confirmErr.textContent = '';
+      }
+      if (confirmYesBtn) {
+        confirmYesBtn.disabled = false;
+        confirmYesBtn.textContent = 'Yes, Clear';
+      }
+      if (confirmMsg) {
+        confirmMsg.textContent = scope === 'account'
+          ? 'Are you sure you want to clear the purchase list shown for your connected email? Your paid orders stay safe and can still be recovered anytime below using Email and Mobile or Order ID.'
+          : 'Are you sure you want to clear recent purchases saved on this device? Your paid orders stay safe and can still be recovered anytime above using your registered email and Mobile or Order ID.';
+      }
+      confirmModal.classList.remove('is-hidden');
+      document.body.classList.add('modal-open');
+      if (confirmCancelBtn) confirmCancelBtn.focus();
+    }
+
+    if (clearRecentBtn) {
+      clearRecentBtn.addEventListener('click', function () {
+        openConfirmModal('recent');
+      });
+    }
+    if (clearAccountBtn) {
+      clearAccountBtn.addEventListener('click', function () {
+        openConfirmModal('account');
+      });
+    }
+    if (confirmCancelBtn) confirmCancelBtn.addEventListener('click', closeConfirmModal);
+    if (confirmCloseBtn) confirmCloseBtn.addEventListener('click', closeConfirmModal);
+    if (confirmModal) {
+      confirmModal.addEventListener('click', function (e) {
+        if (e.target === confirmModal) closeConfirmModal();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !confirmModal.classList.contains('is-hidden')) {
+          closeConfirmModal();
+        }
+      });
+    }
+    if (confirmYesBtn) {
+      confirmYesBtn.addEventListener('click', async function () {
+        if (!pendingClearScope) return;
+        if (pendingClearScope === 'recent') {
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch (e) {}
+          if (recentList) recentList.textContent = '';
+          if (recentCard) recentCard.classList.add('is-hidden');
+          closeConfirmModal();
+          return;
+        }
+        if (pendingClearScope === 'account') {
+          confirmYesBtn.disabled = true;
+          confirmYesBtn.textContent = 'Clearing...';
+          if (confirmErr) {
+            confirmErr.classList.add('is-hidden');
+            confirmErr.textContent = '';
+          }
+          try {
+            var clearRes = await fetch('/api/purchases/clear-account', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}'
+            });
+            var clearData = await clearRes.json();
+            if (!clearRes.ok) {
+              throw new Error(clearData.error || 'Could not clear connected email list.');
+            }
+            if (accountWrap) {
+              accountWrap.textContent = '';
+              var clearedMsg = document.createElement('p');
+              clearedMsg.className = 'lead-copy';
+              clearedMsg.style.margin = '12px 0 0';
+              clearedMsg.textContent = 'Purchase list cleared from your connected email view. Use lookup below anytime to recover an order.';
+              accountWrap.appendChild(clearedMsg);
+            }
+            closeConfirmModal();
+          } catch (err) {
+            confirmYesBtn.disabled = false;
+            confirmYesBtn.textContent = 'Yes, Clear';
+            if (confirmErr) {
+              confirmErr.textContent = err.message || 'Unable to clear right now.';
+              confirmErr.classList.remove('is-hidden');
+            }
+          }
+        }
+      });
+    }
+
     var lookupErr = document.getElementById('lookup-error');
     var lookupResults = document.getElementById('lookup-results');
 

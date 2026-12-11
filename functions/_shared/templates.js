@@ -133,7 +133,7 @@ function renderLayout({
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <script src="/theme-init.js?v=1"></script>
-  <link rel="stylesheet" href="/styles.css?v=26" />
+  <link rel="stylesheet" href="/styles.css?v=27" />
   ${extraHead}
 </head>
 <body>
@@ -283,7 +283,7 @@ function renderLayout({
     </div>
   </footer>
 
-  <script src="/app.js?v=12" defer></script>
+  <script src="/app.js?v=13" defer></script>
 </body>
 </html>`;
 }
@@ -1171,9 +1171,15 @@ export function renderLibraryPage({
         </div>
         <button type="button" class="btn btn-outline btn-sm js-logout-btn">Sign out</button>
       </div>
-      ${accountPurchases.length > 0
-        ? `<div class="lookup-results">${accountRowsHtml}</div>`
-        : `<p class="lead-copy" style="margin:12px 0 0;">No paid purchases linked to <strong>${escapeHtml(currentUser.email)}</strong> yet. Paid with a different email? Use lookup below.</p>`}
+      <div id="account-purchases-wrap">
+        ${accountPurchases.length > 0
+          ? `<div class="account-list-bar">
+              <span class="account-list-label">Linked Purchases (${accountPurchases.length})</span>
+              <button type="button" id="clear-account-purchases-btn" class="btn btn-clear btn-sm">Clear</button>
+            </div>
+            <div class="lookup-results">${accountRowsHtml}</div>`
+          : `<p class="lead-copy" style="margin:12px 0 0;">No paid purchases linked to <strong>${escapeHtml(currentUser.email)}</strong> shown here. Paid with a different email or cleared earlier? Use lookup below.</p>`}
+      </div>
     </div>` : (googleAuthEnabled ? `
     <div class="card content-card account-library-card">
       <div class="account-library-head">
@@ -1220,12 +1226,34 @@ export function renderLibraryPage({
     </div>
 
     <div class="card content-card is-hidden" id="recent-browser-purchases">
-      <h2>Recent Purchases on This Device</h2>
+      <div class="library-section-head">
+        <h2>Recent Purchases on This Device</h2>
+        <button type="button" id="clear-recent-purchases-btn" class="btn btn-clear btn-sm">Clear</button>
+      </div>
       <div id="recent-purchases-list" class="lookup-results"></div>
       ${renderEmailSupportNote(site, false)}
     </div>
     <div class="library-fallback-help">
       ${renderEmailSupportNote(site, false)}
+    </div>
+  </div>
+  <div id="confirm-clear-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-clear-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-tag">CONFIRM CLEAR</span>
+          <h3 id="confirm-clear-title">Are you sure you want to clear?</h3>
+        </div>
+        <button type="button" id="confirm-clear-close" class="modal-close" aria-label="Close confirmation dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-clear-message" class="lead-copy" style="margin:0;">Are you sure you want to clear this purchase list?</p>
+        <p id="confirm-clear-error" class="form-error is-hidden" style="margin-top:12px;" role="alert"></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="confirm-clear-cancel" class="btn btn-outline">Cancel</button>
+        <button type="button" id="confirm-clear-yes" class="btn btn-danger">Yes, Clear</button>
+      </div>
     </div>
   </div>`;
 

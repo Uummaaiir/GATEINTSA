@@ -27,7 +27,7 @@ import {
 import { getSecurityHeaders, htmlResponse, jsonResponse, isAllowedRequestOrigin, readJsonBody } from './_shared/security.js';
 import { renderHomePage, renderProductPage, renderOrderReceiptPage, renderLibraryPage, renderPolicyPage, renderNotFoundPage } from './_shared/templates.js';
 import { createRazorpayOrder, verifyRazorpaySignature, verifyRazorpayWebhookSignature } from './_shared/razorpay.js';
-import { createOrder, findById, markPaid, setOrderDriveAccess, findPaidPurchases, findPaidPurchasesByAccountEmail, createSignedDownloadParams, verifyDownloadToken, normalizePhone } from './_shared/kv-store.js';
+import { createOrder, findById, markPaid, setOrderDriveAccess, findPaidPurchases, findPaidPurchasesByAccountEmail, clearAccountPurchasesForEmail, createSignedDownloadParams, verifyDownloadToken, normalizePhone } from './_shared/kv-store.js';
 import { resolveDriveConfig, grantDriveFolderReaderAccess } from './_shared/gdrive.js';
 import {
   SESSION_COOKIE_NAME, OAUTH_STATE_COOKIE_NAME,
@@ -616,6 +616,17 @@ export async function onRequest(context) {
       const purchases = await enrichPaidOrders(signingSecret, matches);
 
       return jsonResponse({ purchases });
+    }
+
+    if (method === 'POST' && pathname === '/api/purchases/clear-account') {
+      if (!currentUser) {
+        return jsonResponse({ error: 'Sign in required.' }, 401);
+      }
+      if (!kv) {
+        return jsonResponse({ error: 'Purchase storage is not configured.' }, 503);
+      }
+      const result = await clearAccountPurchasesForEmail(kv, currentUser.email);
+      return jsonResponse({ ok: true, clearedCount: result.clearedCount });
     }
 
     if (method === 'GET' && pathname.startsWith('/api/download/')) {

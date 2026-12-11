@@ -178,15 +178,7 @@ export async function findPaidPurchases(kv, query, productsCatalog) {
   return results.sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
 }
 
-/**
- * Finds all paid orders linked to a verified Google account email across all devices.
- * Checks both direct account index (`user_orders:{email}`) and prior `lookup:{email}:*` records.
- * @param {KVNamespace} kv
- * @param {string} verifiedEmail
- * @returns {Promise<object[]>}
- */
-export async function findPaidPurchasesByAccountEmail(kv, verifiedEmail) {
-  const email = String(verifiedEmail || '').trim().toLowerCase();
+async function collectPaidAccountOrders(kv, email) {
   if (!kv || !email) return [];
 
   const candidateIds = new Set();
@@ -227,6 +219,56 @@ export async function findPaidPurchasesByAccountEmail(kv, verifiedEmail) {
   }
 
   return results.sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
+}
+
+/**
+ * Finds all paid orders linked to a verified Google account email across all devices.
+ * Checks both direct account index (`user_orders:{email}`) and prior `lookup:{email}:*` records,
+ * excluding any order IDs the user chose to clear from their account history view.
+ * @param {KVNamespace} kv
+ * @param {string} verifiedEmail
+ * @returns {Promise<object[]>}
+ */
+export async function findPaidPurchasesByAccountEmail(kv, verifiedEmail) {
+  const email = String(verifiedEmail || '').trim().toLowerCase();
+  if (!kv || !email) return [];
+
+  const [orders, cleared] = await Promise.all([
+    collectPaidAccountOrders(kv, email),
+    kv.get(`account_cleared:${email}`, 'json')
+  ]);
+
+  const clearedSet = new Set(Array.isArray(cleared) ? cleared : []);
+  return clearedSet.size > 0 ? orders.filter(order => !clearedSet.has(order.id)) : orders;
+}
+
+/**
+ * Clears displayed purchases from a signed-in user's mail-connected library list without
+ * deleting the underlying paid order records (so Email + Phone/Order ID lookup still works).
+ * @param {KVNamespace} kv
+ * @param {string} verifiedEmail
+ * @returns {Promise<{ clearedCount: number }>}
+ */
+export async function clearAccountPurchasesForEmail(kv, verifiedEmail) {
+  const email = String(verifiedEmail || '').trim().toLowerCase();
+  if (!kv || !email) return { clearedCount: 0 };
+
+  const [existingCleared, orders] = await Promise.all([
+    kv.get(`account_cleared:${email}`, 'json'),
+    collectPaidAccountOrders(kv, email)
+  ]);
+
+  const merged = new Set(Array.isArray(existingCleared) ? existingCleared : []);
+  let newlyCleared = 0;
+  for (const order of orders) {
+    if (!merged.has(order.id)) {
+      merged.add(order.id);
+      newlyCleared += 1;
+    }
+  }
+
+  await kv.put(`account_cleared:${email}`, JSON.stringify([...merged]));
+  return { clearedCount: newlyCleared };
 }
 
 /**
